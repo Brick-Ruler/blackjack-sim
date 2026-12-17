@@ -465,6 +465,7 @@ class BlackjackApp {
     this.dealerCards = [];
     this.dealerHoleRevealed = false;
     this.seenCardUids.clear();
+    this.dom.dealerStatus.classList.add('hidden');
 
     for (const p of this.players) {
       p.insuranceBet = 0;
@@ -512,11 +513,13 @@ class BlackjackApp {
     this.render();
     await sleep(260);
 
-    // Real-casino dealer move: flip the 1st card face up over the 2nd card
+    // Real-casino dealer move: scoop/flip the 1st card face up over the 2nd card
     this.shoe.revealCard(this.dealerCards[0]);
     sound.playFlip();
     this.render();
-    await sleep(340);
+    const firstDealerCard = this.dom.dealerCards.querySelector('.card-slot:first-child');
+    if (firstDealerCard) firstDealerCard.classList.add('scoop-flip');
+    await sleep(560);
 
     this.isBusy = false;
 
@@ -565,17 +568,40 @@ class BlackjackApp {
   }
 
   async _afterInsurance() {
-    // Check dealer natural blackjack (peek on A or 10-value)
+    // Classic US/Vegas Blackjack rule: dealer peeks for 21 when showing Ace or 10/J/Q/K
     const upVal = this.dealerCards[0].value;
     const holeVal = this.dealerCards[1].value;
+    const shouldPeek = upVal === 11 || upVal === 10;
     const dealerHasBJ = upVal + holeVal === 21;
 
-    if (dealerHasBJ) {
-      this.shoe.revealCard(this.dealerCards[1]);
-      this.dealerHoleRevealed = true;
-      sound.playFlip();
-      this._settleAllHands();
-      return;
+    if (shouldPeek) {
+      this.isBusy = true;
+      this.dom.dealerStatus.textContent = 'Checking for 21…';
+      this.dom.dealerStatus.classList.remove('hidden');
+      const holeEl = this.dom.dealerCards.querySelector('.card-slot:nth-child(2)');
+      if (holeEl) holeEl.classList.add('peeking');
+      await sleep(580);
+      if (holeEl) holeEl.classList.remove('peeking');
+
+      if (dealerHasBJ) {
+        this.dom.dealerStatus.textContent = 'DEALER BLACKJACK!';
+        this.shoe.revealCard(this.dealerCards[1]);
+        this.dealerHoleRevealed = true;
+        sound.playFlip();
+        this.render();
+        await sleep(520);
+        this.isBusy = false;
+        this._settleAllHands();
+        return;
+      }
+
+      this.dom.dealerStatus.textContent = 'No 21 — Play On';
+      setTimeout(() => {
+        if (this.phase !== 'settlement') {
+          this.dom.dealerStatus.classList.add('hidden');
+        }
+      }, 1100);
+      this.isBusy = false;
     }
 
     // Mark any player natural blackjacks as stood
@@ -939,6 +965,7 @@ class BlackjackApp {
     if (this.isBusy) return;
     this.dealerCards = [];
     this.dealerHoleRevealed = false;
+    this.dom.dealerStatus.classList.add('hidden');
     this.phase = 'betting';
 
     for (const p of this.players) {

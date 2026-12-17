@@ -675,6 +675,35 @@ body.dual-perspective .dealer-zone {
   transform: rotateX(8deg) rotateZ(1.5deg) translateY(-3px);
 }
 
+/* Dealer 1st card scoop-flip over the 2nd card */
+.card-slot.scoop-flip {
+  z-index: 5;
+  animation: dealerScoopFlip 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes dealerScoopFlip {
+  0% {
+    transform: rotateX(8deg) translate3d(0, 0, 0) scale(1);
+  }
+  40% {
+    transform: rotateX(12deg) translate3d(38px, -6px, 0) scale(1.08) rotateZ(4deg);
+  }
+  100% {
+    transform: rotateX(8deg) rotateZ(-1deg) translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Dealer hole-card corner peek animation */
+.card-slot.peeking .card-inner {
+  animation: dealerPeek 0.55s ease-in-out;
+}
+
+@keyframes dealerPeek {
+  0% { transform: rotateY(180deg) translateY(0); }
+  45% { transform: rotateY(152deg) translateY(-6px) scale(1.04); }
+  100% { transform: rotateY(180deg) translateY(0); }
+}
+
 .card-inner {
   position: relative;
   width: 100%;
