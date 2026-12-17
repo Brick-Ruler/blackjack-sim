@@ -801,8 +801,40 @@ body.dual-perspective .dealer-zone {
 }
 
 .hand-signal-icon {
-  font-size: 2.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
+}
+
+.hand-signal-svg {
+  width: 52px;
+  height: 52px;
+}
+
+.flying-chip {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2.5px dashed rgba(255, 255, 255, 0.85);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
 }
 
 .hand-signal-label {

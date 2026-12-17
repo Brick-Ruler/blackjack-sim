@@ -9,6 +9,7 @@ import {
   getBasicStrategyTip
 } from './rules.js';
 import { sound } from './sound.js';
+import { getHandSignalSVG, flyChip, spawnGoldBurst } from './fx.js';
 
 const STORAGE_KEY = 'royal_felt_blackjack_v1';
 
@@ -274,7 +275,7 @@ class BlackjackApp {
       chip.addEventListener('click', () => {
         if (this.phase !== 'betting' || this.isBusy) return;
         const val = Number(chip.dataset.value);
-        this._placeBetChip(val);
+        this._placeBetChip(val, chip);
       });
     });
 
@@ -436,7 +437,7 @@ class BlackjackApp {
     sound.enabled = this.rules.sound;
   }
 
-  _placeBetChip(amount) {
+  _placeBetChip(amount, sourceEl = null) {
     const p = this.players[this.activeBetSeatIdx];
     if (!p || p.sittingOut) return;
     if (p.stack < amount) return;
@@ -445,6 +446,11 @@ class BlackjackApp {
     sound.playChip();
     this._saveState();
     this.render();
+    if (sourceEl) {
+      const seat = this.dom.seatsContainer.querySelector(`[data-player-id="${p.id}"]`);
+      const target = seat ? seat.querySelector('.bet-pill') : null;
+      if (target) flyChip(sourceEl, target, amount);
+    }
   }
 
   _bettingPlayers() {
@@ -677,6 +683,11 @@ class BlackjackApp {
       h.outcome = 'lose';
       h.payoutLabel = 'BUST • SWEPT';
       sound.playBust();
+      if (p) {
+        const seat = this.dom.seatsContainer.querySelector(`[data-player-id="${p.id}"]`);
+        const betEl = seat ? seat.querySelector('.bet-pill') : null;
+        if (betEl) flyChip(betEl, this.dom.dealerCards, Math.min(500, h.bet));
+      }
       this.render();
       await sleep(320);
       this.isBusy = false;
@@ -726,6 +737,11 @@ class BlackjackApp {
       h.outcome = 'lose';
       h.payoutLabel = 'BUST • SWEPT';
       sound.playBust();
+      if (p) {
+        const seat = this.dom.seatsContainer.querySelector(`[data-player-id="${p.id}"]`);
+        const betEl = seat ? seat.querySelector('.bet-pill') : null;
+        if (betEl) flyChip(betEl, this.dom.dealerCards, Math.min(500, h.bet));
+      }
       this.render();
       await sleep(320);
     }
@@ -959,6 +975,24 @@ class BlackjackApp {
 
     this._saveState();
     this.render();
+
+    // Trigger celebratory FX for winning / Blackjack seats
+    this.players.forEach((p) => {
+      const seat = this.dom.seatsContainer.querySelector(`[data-player-id="${p.id}"]`);
+      if (!seat) return;
+      const stackBtn = seat.querySelector('.seat-stack-btn');
+      const hasBJ = p.hands.some((h) => h.outcome === 'bj');
+      const hasWin = p.hands.some((h) => h.outcome === 'win');
+      if (hasBJ) {
+        spawnGoldBurst(seat);
+        if (stackBtn) {
+          flyChip(this.dom.dealerCards, stackBtn, 100);
+          flyChip(this.dom.dealerCards, stackBtn, 25, 90);
+        }
+      } else if (hasWin && stackBtn) {
+        flyChip(this.dom.dealerCards, stackBtn, 25);
+      }
+    });
   }
 
   resetForNextRound(rebetAndDeal = false) {
@@ -1081,11 +1115,11 @@ class BlackjackApp {
     const rect = target.getBoundingClientRect();
 
     const signals = {
-      hit: { icon: '👆', label: 'Hit', ripple: true },
-      stand: { icon: '✋', label: 'Stand', ripple: false },
-      double: { icon: '☝️', label: 'Double', ripple: false },
-      split: { icon: '✌️', label: 'Split', ripple: false },
-      surrender: { icon: '🏳️', label: 'Surrender', ripple: false }
+      hit: { label: 'Hit', ripple: true },
+      stand: { label: 'Stand', ripple: false },
+      double: { label: 'Double', ripple: false },
+      split: { label: 'Split', ripple: false },
+      surrender: { label: 'Surrender', ripple: false }
     };
 
     const cfg = signals[action];
@@ -1104,7 +1138,7 @@ class BlackjackApp {
 
     const iconEl = document.createElement('div');
     iconEl.className = 'hand-signal-icon';
-    iconEl.textContent = cfg.icon;
+    iconEl.innerHTML = getHandSignalSVG(action);
 
     const labelEl = document.createElement('div');
     labelEl.className = 'hand-signal-label';
@@ -1146,7 +1180,17 @@ class BlackjackApp {
           [
             {
               opacity: 0.25,
-              transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.45) rotate(-18deg)`
+              transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.42) rotate(-22deg)`
+            },
+            {
+              opacity: 0.95,
+              transform: `translate3d(${dx * 0.4}px, ${dy * 0.4 - 24}px, 0) scale(0.92) rotate(-7deg)`,
+              offset: 0.55
+            },
+            {
+              opacity: 1,
+              transform: 'translate3d(0, 2px, 0) scale(1.03) rotate(1deg)',
+              offset: 0.88
             },
             {
               opacity: 1,
@@ -1154,7 +1198,7 @@ class BlackjackApp {
             }
           ],
           {
-            duration: 360,
+            duration: 410,
             easing: 'cubic-bezier(0.2, 0.85, 0.3, 1)'
           }
         );
