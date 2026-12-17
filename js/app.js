@@ -632,15 +632,23 @@ class BlackjackApp {
     sound.playCard();
     this.render();
     await sleep(260);
-    this.isBusy = false;
 
     const ev = evaluateHand(h.cards, h.isSplitHand);
     if (ev.isBust) {
+      h.isScratched = true;
+      h.outcome = 'lose';
+      h.payoutLabel = 'BUST • SWEPT';
       sound.playBust();
+      this.render();
+      await sleep(320);
+      this.isBusy = false;
       this._advanceTurn();
     } else if (ev.isTwentyOne) {
       h.isStood = true;
+      this.isBusy = false;
       this._advanceTurn();
+    } else {
+      this.isBusy = false;
     }
   }
 
@@ -669,7 +677,15 @@ class BlackjackApp {
     this.isBusy = false;
 
     const ev = evaluateHand(h.cards, h.isSplitHand);
-    if (ev.isBust) sound.playBust();
+    if (ev.isBust) {
+      h.isScratched = true;
+      h.outcome = 'lose';
+      h.payoutLabel = 'BUST • SWEPT';
+      sound.playBust();
+      this.render();
+      await sleep(320);
+    }
+    this.isBusy = false;
     h.isStood = true;
     this._advanceTurn();
   }
@@ -773,11 +789,13 @@ class BlackjackApp {
     this._settleAllHands();
   }
 
-  dealerRevealHole() {
-    if (this.phase !== 'dealer_turn' || this.dealerHoleRevealed) return;
+  async dealerRevealHole() {
+    if (this.phase !== 'dealer_turn' || this.dealerHoleRevealed || this.isBusy) return;
+    this.isBusy = true;
     this.shoe.revealCard(this.dealerCards[1]);
     this.dealerHoleRevealed = true;
     sound.playFlip();
+    this.render();
 
     const anyLiveHand = this.players.some((p) =>
       p.hands.some((h) => {
@@ -786,10 +804,12 @@ class BlackjackApp {
       })
     );
 
-    if (!anyLiveHand) {
-      this.render();
-      setTimeout(() => this._settleAllHands(), 550);
+    if (!anyLiveHand || !shouldDealerHit(this.dealerCards, this.rules)) {
+      await sleep(520);
+      this.isBusy = false;
+      this._settleAllHands();
     } else {
+      this.isBusy = false;
       this.render();
     }
   }
@@ -802,15 +822,20 @@ class BlackjackApp {
     this.dealerCards.push(this.shoe.draw(false));
     sound.playCard();
     this.render();
-    await sleep(300);
-    this.isBusy = false;
+    await sleep(350);
 
     const ev = evaluateHand(this.dealerCards);
     if (ev.isBust) {
       sound.playBust();
-      await sleep(400);
+      await sleep(420);
+      this.isBusy = false;
+      this._settleAllHands();
+    } else if (!shouldDealerHit(this.dealerCards, this.rules)) {
+      await sleep(450);
+      this.isBusy = false;
       this._settleAllHands();
     } else {
+      this.isBusy = false;
       this.render();
     }
   }
@@ -1083,12 +1108,11 @@ class BlackjackApp {
 
     this.dom.btnDealerDeal.classList.toggle('hidden', !(this.phase === 'betting' && hasBets && this.rules.dealerMode === 'manual'));
     this.dom.btnDealerReveal.classList.toggle('hidden', !(isManualDealerTurn && !this.dealerHoleRevealed));
-    this.dom.btnDealerHit.classList.toggle('hidden', !(isManualDealerTurn && this.dealerHoleRevealed));
-    this.dom.btnDealerStand.classList.toggle('hidden', !(isManualDealerTurn && this.dealerHoleRevealed));
+    this.dom.btnDealerHit.classList.toggle('hidden', !(isManualDealerTurn && this.dealerHoleRevealed && dealerMustHit));
+    this.dom.btnDealerStand.classList.add('hidden');
     this.dom.btnDealerNext.classList.toggle('hidden', !(this.phase === 'settlement' && this.rules.dealerMode === 'manual'));
 
     this.dom.btnDealerHit.disabled = this.isBusy || !dealerMustHit;
-    this.dom.btnDealerStand.disabled = this.isBusy || dealerMustHit;
 
     if (this.phase === 'betting') {
       if (this.rules.dealerMode === 'auto') {
@@ -1167,12 +1191,13 @@ class BlackjackApp {
           const box = document.createElement('div');
           box.className = 'hand-box';
           if (isTurn && hIdx === this.activeTurn.handIdx) box.classList.add('active-hand');
+          if (h.isScratched) box.classList.add('scratched');
 
           const meta = document.createElement('div');
           meta.className = 'hand-meta-row';
 
           const betPill = document.createElement('span');
-          betPill.className = 'bet-pill';
+          betPill.className = `bet-pill${h.isScratched ? ' swept' : ''}`;
           betPill.textContent = formatMoney(h.bet) + (h.isDoubled ? ' (2×)' : '');
 
           const ev = evaluateHand(h.cards, h.isSplitHand);

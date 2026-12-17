@@ -445,6 +445,20 @@ body.dual-perspective .dealer-zone {
   outline: 1px dashed rgba(212, 175, 55, 0.55);
 }
 
+.hand-box.scratched .card-row {
+  opacity: 0.38;
+  filter: grayscale(0.6);
+  transform: scale(0.95);
+  transition: opacity 0.3s, filter 0.3s, transform 0.3s;
+}
+
+.bet-pill.swept {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  text-decoration: line-through;
+}
+
 .hand-meta-row {
   display: flex;
   align-items: center;
