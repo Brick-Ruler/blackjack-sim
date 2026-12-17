@@ -61,6 +61,214 @@ html, body {
   display: none !important;
 }
 
+/* ================================
+   LOBBY & SUMMARY SCREENS
+   ================================ */
+.lobby-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(212, 175, 55, 0.12) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 50%, var(--felt-center) 0%, var(--felt-mid) 55%, var(--felt-edge) 100%);
+  padding: 18px 14px 32px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.lobby-card {
+  width: 100%;
+  max-width: 540px;
+  background: rgba(8, 12, 14, 0.88);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  border-radius: 22px;
+  padding: 20px 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lobby-brand {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lobby-emblem {
+  font-size: 0.78rem;
+  letter-spacing: 0.25em;
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.lobby-brand h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  letter-spacing: 0.16em;
+  color: #fff;
+}
+
+.lobby-brand p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.lobby-section {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lobby-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lobby-sec-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+}
+
+.lobby-lock-note {
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.lobby-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobby-player-row {
+  display: grid;
+  grid-template-columns: 1fr 105px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.lobby-player-row input {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+  width: 100%;
+}
+
+.lobby-rules-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lobby-start-btn {
+  min-height: 48px;
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+}
+
+.btn-danger {
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  color: #fff;
+}
+
+/* Summary P&L Screen */
+.summary-dealer-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 14px;
+}
+
+.summary-label {
+  font-family: var(--font-serif);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.pnl-val {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.pnl-pos { color: #34d399; }
+.pnl-neg { color: #f87171; }
+.pnl-even { color: #e2e8f0; }
+
+.summary-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.summary-player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.summary-p-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary-p-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.summary-p-meta {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.summary-p-pnl {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.rule-row select:disabled,
+.rule-row input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Main Table Shell */
 .table-shell {
   position: relative;

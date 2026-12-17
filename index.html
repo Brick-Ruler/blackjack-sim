@@ -10,8 +10,138 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="dual-perspective">
-  <div id="app" class="table-shell">
+<body class="dual-perspective theme-obsidian">
+  <!-- ================================
+       LANDING / NEW TABLE LOBBY SCREEN
+       ================================ -->
+  <section id="lobby-screen" class="lobby-screen">
+    <div class="lobby-card">
+      <div class="lobby-brand">
+        <span class="lobby-emblem">♠ ♥ ♦ ♣</span>
+        <h1>ROYAL FELT</h1>
+        <p>Private Blackjack Table Simulator</p>
+      </div>
+
+      <div id="lobby-resume-wrap" class="lobby-resume-wrap hidden">
+        <button id="btn-resume-table" class="btn btn-primary btn-full">Resume Active Table</button>
+      </div>
+
+      <div class="lobby-section">
+        <div class="lobby-sec-head">
+          <h2>Players &amp; Starting Stacks</h2>
+          <button id="btn-lobby-add-player" class="btn btn-ghost btn-sm">+ Add Seat</button>
+        </div>
+        <div id="lobby-players-list" class="lobby-players-list"></div>
+      </div>
+
+      <div class="lobby-section">
+        <div class="lobby-sec-head">
+          <h2>House Rules</h2>
+          <span class="lobby-lock-note">Locked once table opens</span>
+        </div>
+        <div class="lobby-rules-grid">
+          <div class="rule-row">
+            <label for="lobby-theme">Table Felt</label>
+            <select id="lobby-theme">
+              <option value="obsidian" selected>VIP Obsidian</option>
+              <option value="emerald">Classic Emerald</option>
+              <option value="navy">Monte Carlo Navy</option>
+            </select>
+          </div>
+          <div class="rule-row">
+            <label for="lobby-decks">Shoe Decks</label>
+            <select id="lobby-decks">
+              <option value="1">1 Deck</option>
+              <option value="2">2 Decks</option>
+              <option value="4">4 Decks</option>
+              <option value="6" selected>6 Decks</option>
+              <option value="8">8 Decks</option>
+            </select>
+          </div>
+          <div class="rule-row">
+            <label for="lobby-dealer-mode">Dealer Mode</label>
+            <select id="lobby-dealer-mode">
+              <option value="manual" selected>Manual (180° Side)</option>
+              <option value="auto">Auto Dealer</option>
+            </select>
+          </div>
+          <div class="rule-row">
+            <label for="lobby-s17">Soft 17</label>
+            <select id="lobby-s17">
+              <option value="S17" selected>Stand All 17s (S17)</option>
+              <option value="H17">Hit Soft 17 (H17)</option>
+            </select>
+          </div>
+          <div class="rule-row">
+            <label for="lobby-bj-payout">Blackjack</label>
+            <select id="lobby-bj-payout">
+              <option value="1.5" selected>3 : 2</option>
+              <option value="1.2">6 : 5</option>
+            </select>
+          </div>
+          <div class="rule-row">
+            <label for="lobby-penetration">Cut Card</label>
+            <select id="lobby-penetration">
+              <option value="0.65">65% Dealt</option>
+              <option value="0.75" selected>75% Dealt</option>
+              <option value="0.85">85% Dealt</option>
+            </select>
+          </div>
+          <div class="rule-row">
+            <label for="lobby-double">Double Down</label>
+            <select id="lobby-double">
+              <option value="any" selected>Any 2 Cards</option>
+              <option value="9-11">9–11 Only</option>
+              <option value="10-11">10–11 Only</option>
+            </select>
+          </div>
+          <div class="rule-row toggle-row">
+            <label for="lobby-das">Double After Split</label>
+            <input type="checkbox" id="lobby-das" checked />
+          </div>
+          <div class="rule-row toggle-row">
+            <label for="lobby-surrender">Late Surrender</label>
+            <input type="checkbox" id="lobby-surrender" checked />
+          </div>
+          <div class="rule-row toggle-row">
+            <label for="lobby-insurance">Insurance on Ace</label>
+            <input type="checkbox" id="lobby-insurance" checked />
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-start-table" class="btn btn-gold btn-full lobby-start-btn">Open Table &amp; Start Game</button>
+    </div>
+  </section>
+
+  <!-- ================================
+       END-OF-GAME P&L TALLY SCREEN
+       ================================ -->
+  <section id="summary-screen" class="lobby-screen hidden">
+    <div class="lobby-card">
+      <div class="lobby-brand">
+        <span class="lobby-emblem">FINAL LEDGER</span>
+        <h1>TABLE CLOSED</h1>
+        <p id="summary-rounds-text">0 Rounds Played</p>
+      </div>
+
+      <div id="summary-dealer-card" class="summary-dealer-card">
+        <span class="summary-label">DEALER / HOUSE NET P&amp;L</span>
+        <strong id="summary-dealer-pnl" class="pnl-val">$0</strong>
+      </div>
+
+      <div class="lobby-section">
+        <div class="lobby-sec-head">
+          <h2>Player Profit &amp; Loss</h2>
+        </div>
+        <div id="summary-players-list" class="summary-players-list"></div>
+      </div>
+
+      <button id="btn-new-table" class="btn btn-gold btn-full lobby-start-btn">Return to Lobby</button>
+    </div>
+  </section>
+
+  <div id="app" class="table-shell hidden">
     <!-- Luxury rail -->
     <div class="felt-rail" aria-hidden="true"></div>
 
@@ -320,32 +450,32 @@
 
         <div class="rule-actions">
           <button id="btn-reshuffle" class="btn btn-secondary btn-full">Reshuffle Shoe Now</button>
-          <button id="btn-reset-all" class="btn btn-ghost btn-full">Reset Table to Defaults</button>
+          <button id="btn-end-table" class="btn btn-danger btn-full">End Table &amp; Tally P&amp;L</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: QUICK STACK EDIT -->
+  <!-- MODAL: REBUY AT $0 -->
   <div id="modal-stack" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-modal-title">
     <div class="modal-card modal-card-sm">
       <div class="modal-header">
-        <h2 id="stack-modal-title">Customize Stack</h2>
+        <h2 id="stack-modal-title">Player Rebuy</h2>
         <button class="modal-close" data-close="modal-stack" aria-label="Close">✕</button>
       </div>
       <div class="modal-body">
-        <p id="stack-player-label" class="modal-hint">Player 1</p>
+        <p id="stack-player-label" class="modal-hint">Player 1 busted out — add chips to continue</p>
         <div class="stack-input-wrap">
           <span class="currency">$</span>
-          <input type="number" id="stack-input" min="0" max="1000000" step="5" />
+          <input type="number" id="stack-input" min="50" max="100000" step="50" value="1000" />
         </div>
         <div class="quick-stack-btns">
-          <button class="btn btn-ghost btn-sm quick-add" data-add="100">+$100</button>
-          <button class="btn btn-ghost btn-sm quick-add" data-add="500">+$500</button>
-          <button class="btn btn-ghost btn-sm quick-add" data-add="1000">+$1,000</button>
-          <button class="btn btn-ghost btn-sm quick-set" data-set="1000">Set $1k</button>
+          <button class="btn btn-ghost btn-sm quick-set" data-set="500">$500</button>
+          <button class="btn btn-ghost btn-sm quick-set" data-set="1000">$1,000</button>
+          <button class="btn btn-ghost btn-sm quick-set" data-set="2500">$2,500</button>
+          <button class="btn btn-ghost btn-sm quick-set" data-set="5000">$5,000</button>
         </div>
-        <button id="btn-save-stack" class="btn btn-gold btn-full">Save Stack</button>
+        <button id="btn-save-stack" class="btn btn-gold btn-full">Confirm Rebuy</button>
       </div>
     </div>
   </div>
