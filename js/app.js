@@ -1288,7 +1288,9 @@ class BlackjackApp {
     this.dom.shoeCardsLeft.textContent = this.shoe.remaining;
     this.dom.shoeDecksLabel.textContent = `${this.shoe.decks}D`;
     if (this.dom.shoeCutCard) {
-      const cutPct = Math.max(8, Math.min(92, (1 - this.rules.penetration) * 100));
+      const cutTarget = Math.floor(this.shoe.totalCards * this.rules.penetration);
+      const cardsAhead = Math.max(0, cutTarget - this.shoe.dealtCount);
+      const cutPct = this.shoe.remaining > 0 ? Math.min(95, (cardsAhead / this.shoe.remaining) * 100) : 0;
       this.dom.shoeCutCard.style.left = `${cutPct}%`;
     }
     if (this.dom.shoeWidget) {
