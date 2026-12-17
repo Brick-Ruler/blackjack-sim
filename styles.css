@@ -104,14 +104,10 @@ html, body {
 }
 
 .felt-arc {
-  position: absolute;
-  top: 23%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 94%;
-  max-width: 540px;
+  width: 100%;
+  max-width: 520px;
   pointer-events: none;
-  z-index: 1;
+  margin: 0 auto;
 }
 
 .felt-arc svg {
@@ -121,29 +117,37 @@ html, body {
 }
 
 /* ================================
-   DEALER ZONE & DUAL PERSPECTIVE
+   1. DEALER ZONE (Stationary 3D Props + Rotatable Hand)
    ================================ */
 .dealer-zone {
   position: relative;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 10px 14px 6px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px 4px;
   background: transparent;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  min-height: 25dvh;
 }
 
-body.dual-perspective .dealer-zone {
+.dealer-rotatable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  min-width: 0;
+}
+
+body.dual-perspective .dealer-rotatable {
   transform: rotate(180deg);
-  background: transparent;
 }
 
 .dealer-top-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 8px;
 }
 
@@ -514,33 +518,39 @@ body.dual-perspective .dealer-zone {
 }
 
 /* ================================
-   MINIMAL FLOATING TABLE CONTROLS
+   2. MIDDLE FELT BAND (In-Flow, Zero Overlap)
    ================================ */
-.center-strip {
+.felt-center-band {
   position: relative;
-  z-index: 10;
+  z-index: 6;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 12px;
+  gap: 2px;
+}
+
+.floating-controls-row {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 12px;
-  background: transparent;
-  pointer-events: none;
   gap: 6px;
 }
 
 .center-left, .center-right {
   display: flex;
   align-items: center;
-  gap: 5px;
-  pointer-events: auto;
+  gap: 6px;
 }
 
 .icon-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(0, 0, 0, 0.38);
-  border: 1px solid rgba(212, 175, 55, 0.26);
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(212, 175, 55, 0.28);
   color: var(--text-main);
   border-radius: 999px;
   padding: 4px 9px;
@@ -567,27 +577,15 @@ body.dual-perspective .dealer-zone {
   }
 }
 
-.center-phase {
-  position: absolute;
-  top: -22px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  pointer-events: none;
-}
-
 .phase-pill {
   font-family: var(--font-serif);
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--gold-bright);
   background: rgba(212, 175, 55, 0.14);
   border: 1px solid var(--gold-dim);
-  padding: 3px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -605,7 +603,7 @@ body.dual-perspective .dealer-zone {
 }
 
 /* ================================
-   PLAYERS ZONE & SEATS
+   3. PLAYERS ZONE & SEATS
    ================================ */
 .players-zone {
   position: relative;
@@ -616,7 +614,7 @@ body.dual-perspective .dealer-zone {
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
-  padding: 58px 10px 8px;
+  padding: 6px 12px 10px;
   scrollbar-width: none;
 }
 
@@ -700,7 +698,7 @@ body.dual-perspective .dealer-zone {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   padding: 6px 4px;
   border-radius: 10px;
   width: 100%;
@@ -733,32 +731,33 @@ body.dual-perspective .dealer-zone {
   gap: 6px;
 }
 
-/* Designated Dashed Card Marker on Felt */
+/* Solid Crisp White Card Marker on Felt (matches VIP table) */
 .card-marker-box {
   position: relative;
-  min-width: calc(var(--card-w) + 26px);
-  min-height: calc(var(--card-h) + 14px);
-  border: 1.5px dashed rgba(212, 175, 55, 0.45);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.1);
+  min-width: calc(var(--card-w) + 22px);
+  min-height: calc(var(--card-h) + 12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 4px 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   transition: border-color 0.25s, box-shadow 0.25s;
 }
 
 .card-marker-box.empty::after {
   content: "CARDS";
   font-family: var(--font-serif);
-  font-size: 0.56rem;
+  font-size: 0.52rem;
   letter-spacing: 0.14em;
-  color: rgba(212, 175, 55, 0.35);
+  color: rgba(255, 255, 255, 0.32);
 }
 
 .seat-card.active-turn .card-marker-box {
-  border-color: rgba(242, 208, 107, 0.78);
-  box-shadow: inset 0 0 10px rgba(212, 175, 55, 0.12);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.28);
 }
 
 /* Designated Circular Chip Spot with Stacked Chips */

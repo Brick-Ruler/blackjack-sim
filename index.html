@@ -12,126 +12,123 @@
 </head>
 <body class="dual-perspective">
   <div id="app" class="table-shell">
-    <!-- Subtle casino rail & luxury felt backdrop -->
+    <!-- Luxury rail -->
     <div class="felt-rail" aria-hidden="true"></div>
-    <div class="felt-arc" aria-hidden="true">
-      <svg viewBox="0 0 600 205" preserveAspectRatio="none">
-        <path id="arc-ins-outer" d="M 45 72 Q 300 205 555 72" fill="none" stroke="rgba(212, 175, 55, 0.55)" stroke-width="1.6" />
-        <path id="arc-ins-inner" d="M 62 54 Q 300 175 538 54" fill="none" stroke="rgba(212, 175, 55, 0.55)" stroke-width="1.6" />
-        <path id="arc-ins-text" d="M 54 63 Q 300 190 546 63" fill="none" />
 
-        <text x="300" y="54" fill="rgba(245, 232, 196, 0.88)" font-family="Cinzel, serif" font-size="18" font-weight="700" letter-spacing="4" text-anchor="middle">BLACKJACK</text>
-        <text x="300" y="74" fill="rgba(212, 175, 55, 0.9)" font-family="Cinzel, serif" font-size="12" font-weight="700" letter-spacing="2.5" text-anchor="middle" id="felt-bj-payout">PAYS 3 TO 2</text>
-        <text x="300" y="92" fill="rgba(235, 240, 238, 0.65)" font-family="Inter, sans-serif" font-size="9.5" letter-spacing="0.6" text-anchor="middle" id="felt-dealer-rule">Dealer must draw on 16 and stand on 17</text>
-        <text x="300" y="106" fill="rgba(212, 175, 55, 0.58)" font-family="Inter, sans-serif" font-size="8" letter-spacing="1.2" text-anchor="middle" id="felt-extra-rules">DOUBLE ANY 2 • DAS • LATE SURRENDER</text>
-
-        <g id="felt-insurance-band">
-          <use href="#arc-ins-outer" />
-          <use href="#arc-ins-inner" />
-          <text fill="rgba(242, 208, 107, 0.82)" font-family="Cinzel, serif" font-size="10.5" font-weight="700" letter-spacing="2.4" text-anchor="middle">
-            <textPath href="#arc-ins-text" startOffset="50%">2 TO 1  •  INSURANCE  •  PAYS 2 TO 1</textPath>
-          </text>
-        </g>
-      </svg>
-    </div>
-
-    <!-- TOP: DEALER PERSPECTIVE ZONE (Rotated 180deg in dual-perspective mode) -->
+    <!-- 1. TOP BAND: STATIONARY 3D PROPS + ROTATABLE DEALER HAND -->
     <header id="dealer-zone" class="dealer-zone">
-      <div class="dealer-top-bar">
-        <div class="dealer-identity">
+      <!-- LEFT: 3D CLEAR ACRYLIC DISCARD TRAY (Never rotates) -->
+      <div class="table-prop prop-left" id="discard-rack" title="Discard Tray">
+        <div class="acrylic-tray-3d">
+          <div class="tray-back-wall"></div>
+          <div class="tray-side-left"></div>
+          <div class="tray-side-right"></div>
+          <div class="tray-card-stack" id="discard-fill">
+            <div class="tray-top-card"></div>
+          </div>
+          <div class="tray-black-base">
+            <div class="tray-notch"></div>
+          </div>
+        </div>
+        <div class="prop-info-box">
+          <span class="prop-title">DISCARD</span>
+          <span class="prop-val"><strong id="discard-count">0</strong></span>
+        </div>
+      </div>
+
+      <!-- CENTER: ONLY THIS ROTATES 180° IN DUAL VIEW -->
+      <div class="dealer-rotatable">
+        <div class="dealer-top-bar">
           <button id="btn-toggle-dealer-mode" class="dealer-pill-btn" title="Tap to switch Manual / Auto Dealer">
             <span class="role-pill dealer-pill">DEALER</span>
             <span id="dealer-mode-badge" class="mode-badge">MANUAL</span>
           </button>
+          <span id="dealer-score" class="score-badge empty">—</span>
         </div>
+
+        <div class="dealer-hand-area">
+          <div id="dealer-cards" class="card-row dealer-cards"></div>
+          <div id="dealer-status" class="status-banner hidden"></div>
+        </div>
+
         <div id="dealer-controls" class="dealer-controls">
           <button id="btn-dealer-deal" class="btn btn-gold btn-sm hidden">Deal Hand</button>
           <button id="btn-dealer-reveal" class="btn btn-gold btn-sm hidden">Reveal Hole Card</button>
           <button id="btn-dealer-hit" class="btn btn-primary btn-sm hidden">Dealer Hit</button>
           <button id="btn-dealer-stand" class="btn btn-secondary btn-sm hidden">Dealer Stand</button>
           <button id="btn-dealer-next" class="btn btn-gold btn-sm hidden">New Round</button>
-          <span id="dealer-turn-hint" class="dealer-hint">Waiting for players to bet…</span>
+          <span id="dealer-turn-hint" class="dealer-hint">Waiting for bets…</span>
         </div>
       </div>
 
-      <div class="dealer-table-stage">
-        <!-- LEFT ON FELT: 3D CLEAR ACRYLIC DISCARD TRAY + INFO BOX -->
-        <div class="table-prop prop-left" id="discard-rack" title="Discard Tray">
-          <div class="acrylic-tray-3d">
-            <div class="tray-back-wall"></div>
-            <div class="tray-side-left"></div>
-            <div class="tray-side-right"></div>
-            <div class="tray-card-stack" id="discard-fill">
-              <div class="tray-top-card"></div>
+      <!-- RIGHT: 3D CLEAR ACRYLIC DEALING SHOE (Never rotates) -->
+      <div class="table-prop prop-right" id="shoe-widget" title="Dealing Shoe">
+        <div class="acrylic-shoe-3d">
+          <div class="shoe-acrylic-shell">
+            <div class="shoe-wedge" id="shoe-wedge"></div>
+            <div class="shoe-white-stack" id="shoe-fill">
+              <div class="shoe-red-cut" id="shoe-cut-card" title="Cut Card"></div>
             </div>
-            <div class="tray-black-base">
-              <div class="tray-notch"></div>
-            </div>
-          </div>
-          <div class="prop-info-box">
-            <span class="prop-title">DISCARD</span>
-            <span class="prop-val"><strong id="discard-count">0</strong> used</span>
-          </div>
-        </div>
-
-        <!-- CENTER: DEALER HAND ON FELT -->
-        <div class="dealer-hand-area">
-          <div class="dealer-score-wrap">
-            <span class="zone-label">DEALER HAND</span>
-            <span id="dealer-score" class="score-badge empty">—</span>
-          </div>
-          <div id="dealer-cards" class="card-row dealer-cards"></div>
-          <div id="dealer-status" class="status-banner hidden"></div>
-        </div>
-
-        <!-- RIGHT ON FELT: 3D CLEAR ACRYLIC DEALING SHOE + INFO BOX -->
-        <div class="table-prop prop-right" id="shoe-widget" title="Dealing Shoe">
-          <div class="acrylic-shoe-3d">
-            <div class="shoe-acrylic-shell">
-              <div class="shoe-wedge" id="shoe-wedge"></div>
-              <div class="shoe-white-stack" id="shoe-fill">
-                <div class="shoe-red-cut" id="shoe-cut-card" title="Cut Card"></div>
-              </div>
-              <div class="shoe-front-mouth" id="shoe-mouth">
-                <div class="shoe-front-card">
-                  <div class="shoe-finger-cutout"></div>
-                </div>
+            <div class="shoe-front-mouth" id="shoe-mouth">
+              <div class="shoe-front-card">
+                <div class="shoe-finger-cutout"></div>
               </div>
             </div>
           </div>
-          <div class="prop-info-box">
-            <span class="prop-title">SHOE <span id="shoe-decks-label" class="shoe-decks">6D</span></span>
-            <span class="prop-val"><strong id="shoe-cards-left">312</strong> left</span>
-          </div>
+        </div>
+        <div class="prop-info-box">
+          <span class="prop-title">SHOE <span id="shoe-decks-label" class="shoe-decks">6D</span></span>
+          <span class="prop-val"><strong id="shoe-cards-left">312</strong></span>
         </div>
       </div>
     </header>
 
-    <!-- MINIMAL FLOATING TABLE CONTROLS (No heavy bar covering felt) -->
-    <section class="center-strip" aria-label="Table controls">
-      <div class="center-left">
-        <button id="btn-toggle-perspective" class="icon-btn" title="Toggle Dual / Single Perspective">
-          <span class="icon">⇅</span>
-          <span class="btn-label" id="perspective-label">Dual</span>
-        </button>
-      </div>
+    <!-- 2. MIDDLE BAND: IN-FLOW FELT INSCRIPTIONS + EDGE PILLS (Zero overlap) -->
+    <section class="felt-center-band" aria-label="Table felt and controls">
+      <div class="floating-controls-row">
+        <div class="center-left">
+          <button id="btn-toggle-perspective" class="icon-btn" title="Toggle Dual / Single Perspective">
+            <span class="icon">⇅</span>
+            <span class="btn-label" id="perspective-label">Dual</span>
+          </button>
+          <div id="phase-pill" class="phase-pill">PLACE BETS</div>
+        </div>
 
-      <div class="center-phase">
-        <div id="phase-pill" class="phase-pill">PLACE BETS</div>
         <div id="count-hud" class="count-hud hidden">
           <span>RC: <strong id="rc-val">0</strong></span>
           <span>TC: <strong id="tc-val">0.0</strong></span>
         </div>
+
+        <div class="center-right">
+          <button id="btn-players-modal" class="icon-btn" title="Manage Players & Stacks">
+            <span class="icon">👥</span>
+            <span class="btn-label" id="players-count-label">2</span>
+          </button>
+          <button id="btn-rules-modal" class="icon-btn" title="Table Rules & Theme">
+            <span class="icon">⚙</span>
+          </button>
+        </div>
       </div>
 
-      <div class="center-right">
-        <button id="btn-players-modal" class="icon-btn" title="Manage Players & Stacks">
-          <span class="icon">👥</span>
-          <span class="btn-label" id="players-count-label">2</span>
-        </button>
-        <button id="btn-rules-modal" class="icon-btn" title="Table Rules & Theme">
-          <span class="icon">⚙</span>
-        </button>
+      <div class="felt-arc" aria-hidden="true">
+        <svg viewBox="0 0 600 155" preserveAspectRatio="xMidYMid meet">
+          <path id="arc-ins-outer" d="M 45 55 Q 300 165 555 55" fill="none" stroke="rgba(212, 175, 55, 0.52)" stroke-width="1.5" />
+          <path id="arc-ins-inner" d="M 65 40 Q 300 138 535 40" fill="none" stroke="rgba(212, 175, 55, 0.52)" stroke-width="1.5" />
+          <path id="arc-ins-text" d="M 55 48 Q 300 152 545 48" fill="none" />
+
+          <text x="300" y="28" fill="rgba(245, 232, 196, 0.9)" font-family="Cinzel, serif" font-size="17" font-weight="700" letter-spacing="4" text-anchor="middle">BLACKJACK</text>
+          <text x="300" y="47" fill="rgba(212, 175, 55, 0.92)" font-family="Cinzel, serif" font-size="11.5" font-weight="700" letter-spacing="2.4" text-anchor="middle" id="felt-bj-payout">PAYS 3 TO 2</text>
+          <text x="300" y="64" fill="rgba(235, 240, 238, 0.65)" font-family="Inter, sans-serif" font-size="9" letter-spacing="0.5" text-anchor="middle" id="felt-dealer-rule">Dealer must draw on 16 and stand on 17</text>
+          <text x="300" y="77" fill="rgba(212, 175, 55, 0.58)" font-family="Inter, sans-serif" font-size="7.5" letter-spacing="1.1" text-anchor="middle" id="felt-extra-rules">DOUBLE ANY 2 • DAS • LATE SURRENDER</text>
+
+          <g id="felt-insurance-band">
+            <use href="#arc-ins-outer" />
+            <use href="#arc-ins-inner" />
+            <text fill="rgba(242, 208, 107, 0.85)" font-family="Cinzel, serif" font-size="10" font-weight="700" letter-spacing="2.2" text-anchor="middle">
+              <textPath href="#arc-ins-text" startOffset="50%">2 TO 1  •  INSURANCE  •  PAYS 2 TO 1</textPath>
+            </text>
+          </g>
+        </svg>
       </div>
     </section>
 

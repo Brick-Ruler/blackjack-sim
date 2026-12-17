@@ -1452,7 +1452,7 @@ class BlackjackApp {
         betPill.textContent = p.sittingOut ? 'SITTING OUT' : (p.currentBet > 0 ? formatMoney(p.currentBet) : 'NO BET');
 
         chipWrap.append(chipCircle, betPill);
-        box.append(cardMarker, chipWrap);
+        box.append(chipWrap, cardMarker);
         handsWrap.appendChild(box);
       } else {
         p.hands.forEach((h, hIdx) => {
@@ -1489,7 +1489,7 @@ class BlackjackApp {
           h.cards.forEach((c) => cardRow.appendChild(this._createCardEl(c)));
           cardMarker.appendChild(cardRow);
 
-          box.append(cardMarker, meta);
+          box.append(meta, cardMarker);
 
           if (h.outcome) {
             const out = document.createElement('span');
