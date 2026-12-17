@@ -649,6 +649,7 @@ class BlackjackApp {
       this._advanceTurn();
     } else {
       this.isBusy = false;
+      this.render();
     }
   }
 
