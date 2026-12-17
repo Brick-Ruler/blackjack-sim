@@ -488,29 +488,35 @@ class BlackjackApp {
     }
     this.render();
 
-    // Deal 1st card to each player, then dealer upcard
+    // Deal 1st card to each player, then dealer's 1st card FACE DOWN
     for (const p of activePlayers) {
       p.hands[0].cards.push(this.shoe.draw(false));
       sound.playCard();
       this.render();
-      await sleep(210);
-    }
-    this.dealerCards.push(this.shoe.draw(false));
-    sound.playCard();
-    this.render();
-    await sleep(210);
-
-    // Deal 2nd card to each player, then dealer hole card (face down)
-    for (const p of activePlayers) {
-      p.hands[0].cards.push(this.shoe.draw(false));
-      sound.playCard();
-      this.render();
-      await sleep(210);
+      await sleep(220);
     }
     this.dealerCards.push(this.shoe.draw(true));
     sound.playCard();
     this.render();
-    await sleep(250);
+    await sleep(220);
+
+    // Deal 2nd card to each player, then dealer's 2nd card (hole card) FACE DOWN
+    for (const p of activePlayers) {
+      p.hands[0].cards.push(this.shoe.draw(false));
+      sound.playCard();
+      this.render();
+      await sleep(220);
+    }
+    this.dealerCards.push(this.shoe.draw(true));
+    sound.playCard();
+    this.render();
+    await sleep(260);
+
+    // Real-casino dealer move: flip the 1st card face up over the 2nd card
+    this.shoe.revealCard(this.dealerCards[0]);
+    sound.playFlip();
+    this.render();
+    await sleep(340);
 
     this.isBusy = false;
 
@@ -1105,6 +1111,8 @@ class BlackjackApp {
       const rect = el.getBoundingClientRect();
       const dx = shoeX - (rect.left + rect.width / 2);
       const dy = shoeY - (rect.top + rect.height / 2);
+      const finalTransform = getComputedStyle(el).transform;
+      const endTransform = finalTransform && finalTransform !== 'none' ? finalTransform : 'translate3d(0, 0, 0)';
 
       if (typeof el.animate === 'function') {
         el.animate(
@@ -1115,7 +1123,7 @@ class BlackjackApp {
             },
             {
               opacity: 1,
-              transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)'
+              transform: endTransform
             }
           ],
           {
