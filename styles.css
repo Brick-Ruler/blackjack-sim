@@ -175,106 +175,200 @@ body.dual-perspective .dealer-zone {
   transform: scale(0.95);
 }
 
-/* ================================
-   3D DISCARD RACK (LEFT)
-   ================================ */
-.discard-rack-3d {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: rgba(0, 0, 0, 0.36);
-  border: 1px solid rgba(212, 175, 55, 0.3);
-  border-radius: 10px;
-  padding: 5px 8px;
-}
-
-.rack-3d-box {
-  position: relative;
-  width: 30px;
-  height: 32px;
-  transform: perspective(240px) rotateX(22deg) rotateY(16deg);
-  transform-style: preserve-3d;
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  border-bottom: 2.5px solid var(--gold);
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.45));
-  display: flex;
-  align-items: flex-end;
-  padding: 2px;
-  box-shadow: -3px 4px 10px rgba(0, 0, 0, 0.55);
-}
-
-.rack-3d-stack {
+.dealer-table-stage {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: end;
+  gap: 6px;
   width: 100%;
+  margin: 2px 0;
+}
+
+.table-prop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.prop-info-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(4, 18, 11, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 7px;
+  padding: 2px 6px;
+  line-height: 1.15;
+}
+
+.prop-title {
+  font-family: var(--font-serif);
+  font-size: 0.52rem;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.prop-val {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+
+.prop-val strong {
+  color: #fff;
+}
+
+/* ================================
+   3D CLEAR ACRYLIC DISCARD TRAY (LEFT)
+   ================================ */
+.acrylic-tray-3d {
+  position: relative;
+  width: 48px;
+  height: 58px;
+  transform: perspective(260px) rotateX(18deg) rotateY(22deg);
+  transform-style: preserve-3d;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  filter: drop-shadow(-3px 6px 8px rgba(0, 0, 0, 0.65));
+}
+
+.tray-back-wall {
+  position: absolute;
+  inset: 0 2px 8px 2px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  pointer-events: none;
+}
+
+.tray-side-left {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 8px;
+  width: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  border-left: 1px solid rgba(255, 255, 255, 0.55);
+  transform: skewY(-20deg);
+}
+
+.tray-side-right {
+  position: absolute;
+  right: 0;
+  top: 3px;
+  bottom: 8px;
+  width: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  transform: skewY(20deg);
+}
+
+.tray-card-stack {
+  position: relative;
+  width: 38px;
   height: 0%;
+  margin: 0 auto;
   background: repeating-linear-gradient(
     0deg,
     #f8fafc 0px,
     #f8fafc 2px,
-    #94a3b8 2px,
-    #94a3b8 3px
+    #cbd5e1 2px,
+    #cbd5e1 3px
   );
-  border-top: 2px solid #7f1d1d;
-  border-radius: 1px;
-  transition: height 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.4);
+  border-left: 1px solid #94a3b8;
+  border-right: 1px solid #94a3b8;
+  transition: height 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
 }
 
-.rack-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+.tray-top-card {
+  position: absolute;
+  top: -4px;
+  left: -1px;
+  right: -1px;
+  height: 6px;
+  background: linear-gradient(90deg, #1e3a8a, #2563eb);
+  border: 1px solid #f8fafc;
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.25s;
 }
 
-.rack-meta small {
-  color: var(--text-muted);
-  font-size: 0.58rem;
+.tray-card-stack.has-cards .tray-top-card {
+  opacity: 1;
+}
+
+.tray-black-base {
+  position: relative;
+  width: 46px;
+  height: 10px;
+  margin: 0 auto;
+  background: linear-gradient(180deg, #1f2937, #090d14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 2px 2px 4px 4px;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+  z-index: 3;
+}
+
+.tray-notch {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px 6px 0 0;
 }
 
 /* ================================
-   3D DEALING SHOE WITH CUT CARD (RIGHT)
+   3D CLEAR ACRYLIC DEALING SHOE (RIGHT)
    ================================ */
-.shoe-3d-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(0, 0, 0, 0.38);
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  border-radius: 10px;
-  padding: 5px 9px;
-}
-
-.shoe-3d-box {
+.acrylic-shoe-3d {
   position: relative;
-  width: 54px;
-  height: 28px;
-  background: linear-gradient(135deg, rgba(20, 22, 26, 0.94), rgba(55, 60, 68, 0.78));
-  border: 1.5px solid rgba(212, 175, 55, 0.6);
-  border-radius: 4px 10px 4px 4px;
-  transform: perspective(220px) rotateX(20deg) rotateY(-18deg);
-  display: flex;
-  align-items: center;
-  padding: 3px;
-  box-shadow:
-    inset 0 0 8px rgba(255, 255, 255, 0.12),
-    4px 5px 10px rgba(0, 0, 0, 0.65);
+  width: 72px;
+  height: 44px;
+  transform: perspective(260px) rotateX(22deg) rotateY(-24deg);
+  transform-style: preserve-3d;
+  filter: drop-shadow(4px 7px 9px rgba(0, 0, 0, 0.68));
 }
 
-.shoe-3d-track {
+.shoe-acrylic-shell {
   position: relative;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.55);
-  border-radius: 2px;
-  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+  border: 1.5px solid rgba(255, 255, 255, 0.48);
+  border-radius: 4px 10px 4px 4px;
+  box-shadow:
+    inset 0 0 8px rgba(255, 255, 255, 0.15),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 4px 4px 4px 10px;
+  overflow: visible;
 }
 
-.shoe-3d-stack {
-  height: 100%;
+.shoe-wedge {
+  position: absolute;
+  right: 4px;
+  top: 5px;
+  bottom: 5px;
+  width: 12px;
+  background: linear-gradient(135deg, #3b1c0e, #1a0b05);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  box-shadow: -2px 0 4px rgba(0, 0, 0, 0.5);
+  transition: right 0.35s ease;
+}
+
+.shoe-white-stack {
+  position: relative;
+  height: 30px;
   width: 100%;
   background: repeating-linear-gradient(
     90deg,
@@ -283,53 +377,69 @@ body.dual-perspective .dealer-zone {
     #cbd5e1 2px,
     #cbd5e1 3px
   );
+  border-top: 1px solid #fff;
+  border-bottom: 1px solid #94a3b8;
+  border-radius: 2px;
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
 }
 
-/* Visible Blank Cut Card inside the Shoe */
-.shoe-cut-card {
+.shoe-red-cut {
   position: absolute;
-  top: 0;
+  top: -5px;
   bottom: 0;
-  width: 3px;
-  background: #ef4444;
-  box-shadow: 0 0 5px rgba(239, 68, 68, 0.9);
+  width: 4px;
   left: 25%;
+  background: linear-gradient(180deg, #ef4444, #b91c1c);
+  border: 0.5px solid #fca5a5;
+  border-radius: 1px;
+  transform: rotate(-10deg);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.85);
   z-index: 3;
   transition: left 0.3s ease;
 }
 
-.shoe-3d-wrap.cut-reached .shoe-cut-card {
+.shoe-3d-wrap.cut-reached .shoe-red-cut,
+.table-prop.cut-reached .shoe-red-cut {
   background: #fbbf24;
-  box-shadow: 0 0 8px #fbbf24;
+  box-shadow: 0 0 9px #fbbf24;
 }
 
-.shoe-3d-mouth {
+.shoe-front-mouth {
   position: absolute;
-  left: -6px;
+  left: -8px;
   top: 4px;
   bottom: 4px;
-  width: 8px;
-  background: #0f172a;
-  border-left: 2px solid var(--gold);
-  border-radius: 2px 0 0 2px;
+  width: 18px;
+  z-index: 4;
   display: flex;
   align-items: center;
 }
 
-.shoe-peek-card {
-  width: 11px;
-  height: 16px;
-  margin-left: -5px;
-  background: linear-gradient(135deg, #7f1d1d, #991b1b);
-  border: 1px solid #f8fafc;
+.shoe-front-card {
+  position: relative;
+  width: 16px;
+  height: 32px;
+  background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+  border: 1.5px solid #f8fafc;
   border-radius: 2px;
-  box-shadow: -2px 2px 4px rgba(0, 0, 0, 0.55);
+  box-shadow: -3px 2px 6px rgba(0, 0, 0, 0.55);
   transition: transform 0.16s ease;
 }
 
-.shoe-3d-wrap.dealing .shoe-peek-card {
-  transform: translateX(-7px) scale(1.06);
+.shoe-finger-cutout {
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 6px 0 0 6px;
+}
+
+.table-prop.dealing .shoe-front-card {
+  transform: translateX(-7px) rotate(-6deg) scale(1.06);
 }
 
 .shoe-meta {

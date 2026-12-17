@@ -30,60 +30,72 @@
     <!-- TOP: DEALER PERSPECTIVE ZONE (Rotated 180deg in dual-perspective mode) -->
     <header id="dealer-zone" class="dealer-zone">
       <div class="dealer-top-bar">
-        <!-- LEFT: 3D DISCARD RACK -->
-        <div class="discard-rack-3d" id="discard-rack" title="Discard Tray">
-          <div class="rack-3d-box">
-            <div class="rack-3d-back"></div>
-            <div class="rack-3d-stack" id="discard-fill"></div>
-            <div class="rack-3d-front"></div>
-          </div>
-          <div class="rack-meta">
-            <span id="discard-count">0</span><small>used</small>
-          </div>
-        </div>
-
         <div class="dealer-identity">
           <button id="btn-toggle-dealer-mode" class="dealer-pill-btn" title="Tap to switch Manual / Auto Dealer">
             <span class="role-pill dealer-pill">DEALER</span>
             <span id="dealer-mode-badge" class="mode-badge">MANUAL</span>
           </button>
         </div>
-
-        <!-- RIGHT: 3D DEALING SHOE WITH CUT CARD -->
-        <div class="shoe-3d-wrap" id="shoe-widget" title="Dealing Shoe">
-          <div class="shoe-3d-box">
-            <div class="shoe-3d-track">
-              <div class="shoe-3d-stack" id="shoe-fill"></div>
-              <div class="shoe-cut-card" id="shoe-cut-card" title="Cut Card"></div>
-            </div>
-            <div class="shoe-3d-mouth" id="shoe-mouth">
-              <div class="shoe-peek-card"></div>
-            </div>
-          </div>
-          <div class="shoe-meta">
-            <span id="shoe-cards-left">312</span><small>left</small>
-            <span id="shoe-decks-label" class="shoe-decks">6D</span>
-          </div>
+        <div id="dealer-controls" class="dealer-controls">
+          <button id="btn-dealer-deal" class="btn btn-gold btn-sm hidden">Deal Hand</button>
+          <button id="btn-dealer-reveal" class="btn btn-gold btn-sm hidden">Reveal Hole Card</button>
+          <button id="btn-dealer-hit" class="btn btn-primary btn-sm hidden">Dealer Hit</button>
+          <button id="btn-dealer-stand" class="btn btn-secondary btn-sm hidden">Dealer Stand</button>
+          <button id="btn-dealer-next" class="btn btn-gold btn-sm hidden">New Round</button>
+          <span id="dealer-turn-hint" class="dealer-hint">Waiting for players to bet…</span>
         </div>
       </div>
 
-      <div class="dealer-hand-area">
-        <div class="dealer-score-wrap">
-          <span class="zone-label">DEALER HAND</span>
-          <span id="dealer-score" class="score-badge empty">—</span>
+      <div class="dealer-table-stage">
+        <!-- LEFT ON FELT: 3D CLEAR ACRYLIC DISCARD TRAY + INFO BOX -->
+        <div class="table-prop prop-left" id="discard-rack" title="Discard Tray">
+          <div class="acrylic-tray-3d">
+            <div class="tray-back-wall"></div>
+            <div class="tray-side-left"></div>
+            <div class="tray-side-right"></div>
+            <div class="tray-card-stack" id="discard-fill">
+              <div class="tray-top-card"></div>
+            </div>
+            <div class="tray-black-base">
+              <div class="tray-notch"></div>
+            </div>
+          </div>
+          <div class="prop-info-box">
+            <span class="prop-title">DISCARD</span>
+            <span class="prop-val"><strong id="discard-count">0</strong> used</span>
+          </div>
         </div>
-        <div id="dealer-cards" class="card-row dealer-cards"></div>
-        <div id="dealer-status" class="status-banner hidden"></div>
-      </div>
 
-      <!-- Dealer's own action bar (facing the dealer when rotated 180deg) -->
-      <div id="dealer-controls" class="dealer-controls">
-        <button id="btn-dealer-deal" class="btn btn-gold btn-sm hidden">Deal Hand</button>
-        <button id="btn-dealer-reveal" class="btn btn-gold btn-sm hidden">Reveal Hole Card</button>
-        <button id="btn-dealer-hit" class="btn btn-primary btn-sm hidden">Dealer Hit</button>
-        <button id="btn-dealer-stand" class="btn btn-secondary btn-sm hidden">Dealer Stand</button>
-        <button id="btn-dealer-next" class="btn btn-gold btn-sm hidden">New Round</button>
-        <span id="dealer-turn-hint" class="dealer-hint">Waiting for players to bet…</span>
+        <!-- CENTER: DEALER HAND ON FELT -->
+        <div class="dealer-hand-area">
+          <div class="dealer-score-wrap">
+            <span class="zone-label">DEALER HAND</span>
+            <span id="dealer-score" class="score-badge empty">—</span>
+          </div>
+          <div id="dealer-cards" class="card-row dealer-cards"></div>
+          <div id="dealer-status" class="status-banner hidden"></div>
+        </div>
+
+        <!-- RIGHT ON FELT: 3D CLEAR ACRYLIC DEALING SHOE + INFO BOX -->
+        <div class="table-prop prop-right" id="shoe-widget" title="Dealing Shoe">
+          <div class="acrylic-shoe-3d">
+            <div class="shoe-acrylic-shell">
+              <div class="shoe-wedge" id="shoe-wedge"></div>
+              <div class="shoe-white-stack" id="shoe-fill">
+                <div class="shoe-red-cut" id="shoe-cut-card" title="Cut Card"></div>
+              </div>
+              <div class="shoe-front-mouth" id="shoe-mouth">
+                <div class="shoe-front-card">
+                  <div class="shoe-finger-cutout"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="prop-info-box">
+            <span class="prop-title">SHOE <span id="shoe-decks-label" class="shoe-decks">6D</span></span>
+            <span class="prop-val"><strong id="shoe-cards-left">312</strong> left</span>
+          </div>
+        </div>
       </div>
     </header>
 

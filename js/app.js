@@ -111,6 +111,7 @@ class BlackjackApp {
       shoeWidget: document.getElementById('shoe-widget'),
       shoeMouth: document.getElementById('shoe-mouth'),
       shoeFill: document.getElementById('shoe-fill'),
+      shoeWedge: document.getElementById('shoe-wedge'),
       shoeCutCard: document.getElementById('shoe-cut-card'),
       shoeCardsLeft: document.getElementById('shoe-cards-left'),
       shoeDecksLabel: document.getElementById('shoe-decks-label'),
@@ -1278,20 +1279,25 @@ class BlackjackApp {
     this.dom.feltRuleText.textContent = `BLACKJACK PAYS ${bjLabel} • ${s17Label}`;
     this.dom.dealerModeBadge.textContent = this.rules.dealerMode.toUpperCase();
 
-    // 3D Shoe widget, Cut Card & 3D Discard rack
+    // 3D Shoe widget, Weighted Wedge, Cut Card & 3D Discard rack
     const pct = Math.max(0, Math.min(100, (this.shoe.remaining / this.shoe.totalCards) * 100));
     this.dom.shoeFill.style.width = `${pct}%`;
+    if (this.dom.shoeWedge) {
+      this.dom.shoeWedge.style.right = `${4 + (100 - pct) * 0.42}px`;
+    }
     this.dom.shoeCardsLeft.textContent = this.shoe.remaining;
     this.dom.shoeDecksLabel.textContent = `${this.shoe.decks}D`;
     if (this.dom.shoeCutCard) {
-      this.dom.shoeCutCard.style.left = `${(1 - this.rules.penetration) * 100}%`;
+      const cutPct = Math.max(8, Math.min(92, (1 - this.rules.penetration) * 100));
+      this.dom.shoeCutCard.style.left = `${cutPct}%`;
     }
     if (this.dom.shoeWidget) {
       this.dom.shoeWidget.classList.toggle('cut-reached', this.shoe.needsReshuffle());
     }
 
     const discardPct = Math.max(0, Math.min(100, (this.shoe.discardCount / this.shoe.totalCards) * 100));
-    this.dom.discardFill.style.height = `${discardPct}%`;
+    this.dom.discardFill.style.height = `${Math.min(78, discardPct * 0.78)}%`;
+    this.dom.discardFill.classList.toggle('has-cards', this.shoe.discardCount > 0);
     this.dom.discardCount.textContent = this.shoe.discardCount;
 
     // Count HUD
