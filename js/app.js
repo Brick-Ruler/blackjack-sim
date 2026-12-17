@@ -9,7 +9,7 @@ import {
   getBasicStrategyTip
 } from './rules.js';
 import { sound } from './sound.js';
-import { getHandSignalSVG, flyChip, spawnGoldBurst } from './fx.js';
+import { getHandSignalSVG, flyChip, spawnGoldBurst, buildChipStackEl, sweepCardsToDiscard } from './fx.js';
 
 const STORAGE_KEY = 'royal_felt_blackjack_v1';
 
@@ -105,11 +105,16 @@ class BlackjackApp {
       body: document.body,
       feltRuleText: document.getElementById('felt-rule-text'),
       dealerModeBadge: document.getElementById('dealer-mode-badge'),
+      discardRack: document.getElementById('discard-rack'),
+      discardFill: document.getElementById('discard-fill'),
+      discardCount: document.getElementById('discard-count'),
       shoeWidget: document.getElementById('shoe-widget'),
       shoeMouth: document.getElementById('shoe-mouth'),
       shoeFill: document.getElementById('shoe-fill'),
       shoeCardsLeft: document.getElementById('shoe-cards-left'),
       shoeDecksLabel: document.getElementById('shoe-decks-label'),
+      shuffleOverlay: document.getElementById('shuffle-overlay'),
+      shuffleDecksText: document.getElementById('shuffle-decks-text'),
       dealerScore: document.getElementById('dealer-score'),
       dealerCards: document.getElementById('dealer-cards'),
       dealerStatus: document.getElementById('dealer-status'),
@@ -398,11 +403,9 @@ class BlackjackApp {
     bindRule(this.dom.ruleInsurance, 'insurance');
     bindRule(this.dom.ruleCounting, 'showCount');
 
-    this.dom.btnReshuffle.addEventListener('click', () => {
-      this.shoe.shuffle();
-      sound.playFlip();
-      this.render();
+    this.dom.btnReshuffle.addEventListener('click', async () => {
       this.dom.modalRules.classList.add('hidden');
+      await this._runShuffleAnimation();
     });
 
     this.dom.btnResetAll.addEventListener('click', () => {
@@ -457,13 +460,29 @@ class BlackjackApp {
     return this.players.filter((p) => !p.sittingOut && p.currentBet > 0);
   }
 
+  async _runShuffleAnimation() {
+    this.isBusy = true;
+    this.dom.shuffleDecksText.textContent = String(this.rules.decks);
+    this.dom.shuffleOverlay.classList.remove('hidden');
+    sound.playFlip();
+    await sleep(320);
+    sound.playFlip();
+    await sleep(320);
+    sound.playFlip();
+    await sleep(450);
+    this.shoe.shuffle();
+    this.dom.shuffleOverlay.classList.add('hidden');
+    this.isBusy = false;
+    this.render();
+  }
+
   async startDeal() {
     if (this.isBusy || this.phase !== 'betting') return;
     const activePlayers = this._bettingPlayers();
     if (activePlayers.length === 0) return;
 
     if (this.shoe.needsReshuffle()) {
-      this.shoe.shuffle();
+      await this._runShuffleAnimation();
     }
 
     this.isBusy = true;
@@ -995,8 +1014,15 @@ class BlackjackApp {
     });
   }
 
-  resetForNextRound(rebetAndDeal = false) {
+  async resetForNextRound(rebetAndDeal = false) {
     if (this.isBusy) return;
+    if (this.dealerCards.length > 0) {
+      this.isBusy = true;
+      sweepCardsToDiscard(this.dom.discardRack);
+      sound.playCard();
+      await sleep(380);
+      this.isBusy = false;
+    }
     this.dealerCards = [];
     this.dealerHoleRevealed = false;
     this.dom.dealerStatus.classList.add('hidden');
@@ -1253,11 +1279,15 @@ class BlackjackApp {
     this.dom.feltRuleText.textContent = `BLACKJACK PAYS ${bjLabel} • ${s17Label}`;
     this.dom.dealerModeBadge.textContent = this.rules.dealerMode.toUpperCase();
 
-    // Shoe widget
+    // Shoe widget & Discard rack
     const pct = Math.max(0, Math.min(100, (this.shoe.remaining / this.shoe.totalCards) * 100));
     this.dom.shoeFill.style.width = `${pct}%`;
     this.dom.shoeCardsLeft.textContent = this.shoe.remaining;
     this.dom.shoeDecksLabel.textContent = `${this.shoe.decks}D`;
+
+    const discardPct = Math.max(0, Math.min(100, (this.shoe.discardCount / this.shoe.totalCards) * 100));
+    this.dom.discardFill.style.height = `${discardPct}%`;
+    this.dom.discardCount.textContent = this.shoe.discardCount;
 
     // Count HUD
     this.dom.countHud.classList.toggle('hidden', !this.rules.showCount);
@@ -1371,10 +1401,25 @@ class BlackjackApp {
       if (p.hands.length === 0) {
         const box = document.createElement('div');
         box.className = 'hand-box';
+
+        const cardMarker = document.createElement('div');
+        cardMarker.className = 'card-marker-box empty';
+
+        const chipWrap = document.createElement('div');
+        chipWrap.className = 'chip-circle-wrap';
+
+        const chipCircle = document.createElement('div');
+        chipCircle.className = `chip-circle${p.currentBet > 0 ? ' has-bet' : ' empty'}`;
+        if (p.currentBet > 0) {
+          chipCircle.appendChild(buildChipStackEl(p.currentBet));
+        }
+
         const betPill = document.createElement('span');
         betPill.className = `bet-pill${p.currentBet === 0 ? ' empty' : ''}`;
-        betPill.textContent = p.sittingOut ? 'SITTING OUT' : (p.currentBet > 0 ? `BET ${formatMoney(p.currentBet)}` : 'NO BET');
-        box.appendChild(betPill);
+        betPill.textContent = p.sittingOut ? 'SITTING OUT' : (p.currentBet > 0 ? formatMoney(p.currentBet) : 'NO BET');
+
+        chipWrap.append(chipCircle, betPill);
+        box.append(cardMarker, chipWrap);
         handsWrap.appendChild(box);
       } else {
         p.hands.forEach((h, hIdx) => {
@@ -1385,6 +1430,10 @@ class BlackjackApp {
 
           const meta = document.createElement('div');
           meta.className = 'hand-meta-row';
+
+          const chipCircle = document.createElement('div');
+          chipCircle.className = `chip-circle has-bet${h.isScratched ? ' swept' : ''}`;
+          chipCircle.appendChild(buildChipStackEl(h.bet));
 
           const betPill = document.createElement('span');
           betPill.className = `bet-pill${h.isScratched ? ' swept' : ''}`;
@@ -1398,13 +1447,16 @@ class BlackjackApp {
           else if (ev.isBust) scoreBadge.classList.add('bust');
           else if (ev.isTwentyOne) scoreBadge.classList.add('twentyone');
 
-          meta.append(betPill, scoreBadge);
+          meta.append(chipCircle, betPill, scoreBadge);
 
+          const cardMarker = document.createElement('div');
+          cardMarker.className = 'card-marker-box';
           const cardRow = document.createElement('div');
           cardRow.className = 'card-row';
           h.cards.forEach((c) => cardRow.appendChild(this._createCardEl(c)));
+          cardMarker.appendChild(cardRow);
 
-          box.append(meta, cardRow);
+          box.append(cardMarker, meta);
 
           if (h.outcome) {
             const out = document.createElement('span');

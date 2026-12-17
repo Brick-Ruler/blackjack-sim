@@ -43,6 +43,10 @@ export class Shoe {
     return this.totalCards - this.cards.length;
   }
 
+  get discardCount() {
+    return this.dealtCount;
+  }
+
   get remainingDecks() {
     return Math.max(0.5, this.cards.length / 52);
   }

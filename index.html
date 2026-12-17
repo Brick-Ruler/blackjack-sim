@@ -30,11 +30,22 @@
     <!-- TOP: DEALER PERSPECTIVE ZONE (Rotated 180deg in dual-perspective mode) -->
     <header id="dealer-zone" class="dealer-zone">
       <div class="dealer-top-bar">
+        <!-- LEFT: DISCARD RACK -->
+        <div class="discard-rack" id="discard-rack" title="Discard Tray">
+          <div class="discard-well">
+            <div class="discard-stack" id="discard-fill"></div>
+          </div>
+          <div class="rack-meta">
+            <span id="discard-count">0</span><small>used</small>
+          </div>
+        </div>
+
         <div class="dealer-identity">
           <span class="role-pill dealer-pill">DEALER</span>
           <span id="dealer-mode-badge" class="mode-badge">MANUAL</span>
         </div>
 
+        <!-- RIGHT: DEALING SHOE -->
         <div class="casino-shoe" id="shoe-widget" title="Dealing Shoe">
           <div class="shoe-body">
             <div class="shoe-stack" id="shoe-fill"></div>
@@ -43,7 +54,7 @@
             </div>
           </div>
           <div class="shoe-meta">
-            <span id="shoe-cards-left">312</span><small>cards</small>
+            <span id="shoe-cards-left">312</span><small>left</small>
             <span id="shoe-decks-label" class="shoe-decks">6D</span>
           </div>
         </div>
@@ -306,6 +317,17 @@
         </div>
         <button id="btn-save-stack" class="btn btn-gold btn-full">Save Stack</button>
       </div>
+    </div>
+  </div>
+
+  <!-- CASINO SHUFFLE MACHINE OVERLAY -->
+  <div id="shuffle-overlay" class="shuffle-overlay hidden" aria-live="polite">
+    <div class="shuffler-machine">
+      <div class="shuffler-decks">
+        <div class="shuffler-half left"></div>
+        <div class="shuffler-half right"></div>
+      </div>
+      <div class="shuffler-label">SHUFFLING <span id="shuffle-decks-text">6</span>-DECK SHOE…</div>
     </div>
   </div>
 

@@ -151,3 +151,84 @@ export function spawnGoldBurst(targetEl) {
 
   requestAnimationFrame(frame);
 }
+
+/**
+ * Build a physical stacked-chip visual inside a player's chip circle.
+ */
+export function buildChipStackEl(amount) {
+  const wrap = document.createElement('div');
+  wrap.className = 'chip-stack-visual';
+  if (!amount || amount <= 0) return wrap;
+
+  const denoms = [500, 100, 25, 5];
+  const chips = [];
+  let rem = Math.floor(amount);
+
+  for (const d of denoms) {
+    while (rem >= d && chips.length < 6) {
+      chips.push(d);
+      rem -= d;
+    }
+  }
+  if (chips.length === 0) chips.push(5);
+
+  chips.forEach((val, idx) => {
+    const c = document.createElement('div');
+    c.className = `mini-chip chip-${val}`;
+    c.style.transform = `translateY(${-idx * 3}px)`;
+    if (idx === chips.length - 1) {
+      c.textContent = `$${val}`;
+    }
+    wrap.appendChild(c);
+  });
+
+  return wrap;
+}
+
+/**
+ * Sweep all cards currently on the table into the left-side discard rack.
+ */
+export function sweepCardsToDiscard(discardRackEl) {
+  if (!discardRackEl) return;
+  const rackRect = discardRackEl.getBoundingClientRect();
+  const targetX = rackRect.left + rackRect.width / 2;
+  const targetY = rackRect.top + rackRect.height / 2;
+
+  const cards = document.querySelectorAll('#dealer-cards .card-slot, #seats-container .card-slot');
+  cards.forEach((card, idx) => {
+    const rect = card.getBoundingClientRect();
+    if (!rect.width) return;
+
+    const clone = card.cloneNode(true);
+    clone.style.position = 'fixed';
+    clone.style.left = `${rect.left}px`;
+    clone.style.top = `${rect.top}px`;
+    clone.style.marginLeft = '0';
+    clone.style.zIndex = '68';
+    clone.style.pointerEvents = 'none';
+    document.body.appendChild(clone);
+
+    card.style.opacity = '0';
+
+    const dx = targetX - (rect.left + rect.width / 2);
+    const dy = targetY - (rect.top + rect.height / 2);
+
+    if (typeof clone.animate === 'function') {
+      const anim = clone.animate(
+        [
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          { transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.32) rotate(-25deg)`, opacity: 0.1 }
+        ],
+        {
+          duration: 340,
+          delay: Math.min(idx * 25, 160),
+          easing: 'cubic-bezier(0.32, 0, 0.67, 1)',
+          fill: 'forwards'
+        }
+      );
+      anim.onfinish = () => clone.remove();
+    } else {
+      setTimeout(() => clone.remove(), 360);
+    }
+  });
+}
