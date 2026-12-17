@@ -105,9 +105,9 @@ html, body {
 
 .felt-arc {
   width: 100%;
-  max-width: 520px;
+  max-width: 430px;
   pointer-events: none;
-  margin: 0 auto;
+  margin: -4px auto 0;
 }
 
 .felt-arc svg {
@@ -126,7 +126,7 @@ html, body {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px 4px;
+  padding: 6px 14px 2px;
   background: transparent;
 }
 
