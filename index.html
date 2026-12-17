@@ -15,11 +15,14 @@
     <!-- Subtle casino rail & felt backdrop -->
     <div class="felt-rail" aria-hidden="true"></div>
     <div class="felt-arc" aria-hidden="true">
-      <svg viewBox="0 0 600 180" preserveAspectRatio="none">
-        <path id="arc-top" d="M 30 20 Q 300 165 570 20" fill="none" stroke="rgba(212, 175, 55, 0.28)" stroke-width="2" />
-        <path id="arc-inner" d="M 65 18 Q 300 135 535 18" fill="none" stroke="rgba(212, 175, 55, 0.16)" stroke-width="1.2" stroke-dasharray="6 5" />
-        <text fill="rgba(212, 175, 55, 0.48)" font-family="Cinzel, serif" font-size="11" letter-spacing="2.5" text-anchor="middle">
+      <svg viewBox="0 0 600 185" preserveAspectRatio="none">
+        <path id="arc-top" d="M 30 20 Q 300 165 570 20" fill="none" stroke="rgba(212, 175, 55, 0.32)" stroke-width="2" />
+        <path id="arc-inner" d="M 65 18 Q 300 135 535 18" fill="none" stroke="rgba(212, 175, 55, 0.18)" stroke-width="1.2" stroke-dasharray="6 5" />
+        <text fill="rgba(212, 175, 55, 0.55)" font-family="Cinzel, serif" font-size="11" letter-spacing="2.5" text-anchor="middle">
           <textPath href="#arc-top" startOffset="50%" id="felt-rule-text">BLACKJACK PAYS 3 TO 2 • DEALER STANDS ON ALL 17s</textPath>
+        </text>
+        <text fill="rgba(212, 175, 55, 0.32)" font-family="Cinzel, serif" font-size="8.5" letter-spacing="2" text-anchor="middle">
+          <textPath href="#arc-inner" startOffset="50%">INSURANCE PAYS 2 TO 1</textPath>
         </text>
       </svg>
     </div>
@@ -69,6 +72,10 @@
         <button id="btn-toggle-perspective" class="icon-btn" title="Toggle Dual / Single Perspective">
           <span class="icon">⇅</span>
           <span class="btn-label" id="perspective-label">Dual View</span>
+        </button>
+        <button id="btn-toggle-dealer-mode" class="icon-btn" title="Switch Manual / Auto Dealer">
+          <span class="icon">🎩</span>
+          <span class="btn-label" id="dealer-mode-label">Manual</span>
         </button>
         <button id="btn-players-modal" class="icon-btn" title="Manage Players & Stacks">
           <span class="icon">👥</span>
@@ -139,9 +146,14 @@
 
       <!-- Player Action Controls -->
       <div id="dock-play" class="dock-panel hidden">
+        <div id="tip-toast" class="tip-toast hidden" role="status">
+          <span id="tip-text"></span>
+          <button id="btn-close-tip" class="tip-close" aria-label="Dismiss tip">✕</button>
+        </div>
         <div class="dock-header">
           <span id="turn-player-name" class="active-player-tag">Player 1</span>
           <span id="turn-hand-info" class="dock-sub">Hand total: 0</span>
+          <button id="btn-tip" class="tip-btn" title="Get Basic Strategy Tip">💡 Tip</button>
         </div>
         <div class="play-actions">
           <button id="btn-hit" class="btn btn-primary btn-play">Hit</button>

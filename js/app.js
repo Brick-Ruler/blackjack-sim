@@ -5,7 +5,8 @@ import {
   canDouble,
   canSplit,
   canSurrender,
-  shouldDealerHit
+  shouldDealerHit,
+  getBasicStrategyTip
 } from './rules.js';
 import { sound } from './sound.js';
 
@@ -118,6 +119,8 @@ class BlackjackApp {
 
       btnPerspective: document.getElementById('btn-toggle-perspective'),
       perspectiveLabel: document.getElementById('perspective-label'),
+      btnDealerMode: document.getElementById('btn-toggle-dealer-mode'),
+      dealerModeLabel: document.getElementById('dealer-mode-label'),
       btnPlayersModal: document.getElementById('btn-players-modal'),
       playersCountLabel: document.getElementById('players-count-label'),
       phasePill: document.getElementById('phase-pill'),
@@ -150,6 +153,10 @@ class BlackjackApp {
 
       turnPlayerName: document.getElementById('turn-player-name'),
       turnHandInfo: document.getElementById('turn-hand-info'),
+      btnTip: document.getElementById('btn-tip'),
+      tipToast: document.getElementById('tip-toast'),
+      tipText: document.getElementById('tip-text'),
+      btnCloseTip: document.getElementById('btn-close-tip'),
       btnHit: document.getElementById('btn-hit'),
       btnStand: document.getElementById('btn-stand'),
       btnDouble: document.getElementById('btn-double'),
@@ -190,6 +197,32 @@ class BlackjackApp {
       this.rules.dualPerspective = !this.rules.dualPerspective;
       this._saveState();
       this.render();
+    });
+
+    // Quick Manual / Auto Dealer toggle
+    this.dom.btnDealerMode.addEventListener('click', () => {
+      this.rules.dealerMode = this.rules.dealerMode === 'manual' ? 'auto' : 'manual';
+      this._syncRulesUI();
+      this._saveState();
+      this.render();
+      if (this.phase === 'dealer_turn' && this.rules.dealerMode === 'auto' && !this.isBusy) {
+        this._runAutoDealer();
+      }
+    });
+
+    // Optional Basic Strategy Tip button
+    this.dom.btnTip.addEventListener('click', () => {
+      if (this.phase !== 'player_turn') return;
+      const { p, h } = this._getCurrentTurn();
+      const tip = getBasicStrategyTip(h, this.dealerCards[0], p ? p.hands : [], this.rules, p ? p.stack : 0);
+      if (tip) {
+        this.dom.tipText.innerHTML = `<strong>${tip.action}:</strong> ${tip.reason}`;
+        this.dom.tipToast.classList.remove('hidden');
+      }
+    });
+
+    this.dom.btnCloseTip.addEventListener('click', () => {
+      this.dom.tipToast.classList.add('hidden');
     });
 
     // Sound toggle
@@ -551,6 +584,7 @@ class BlackjackApp {
   }
 
   _advanceTurn(fromStart = false) {
+    this.dom.tipToast.classList.add('hidden');
     let pIdx = fromStart ? 0 : this.activeTurn.playerIdx;
     let hIdx = fromStart ? 0 : this.activeTurn.handIdx;
 
@@ -700,6 +734,16 @@ class BlackjackApp {
     this.phase = 'dealer_turn';
     this.render();
 
+    if (this.rules.dealerMode === 'auto') {
+      await this._runAutoDealer();
+    }
+    // In 'manual' mode, dealer uses their 180-deg controls to Reveal, Hit, and Stand
+  }
+
+  async _runAutoDealer() {
+    if (this.phase !== 'dealer_turn' || this.isBusy) return;
+    this.isBusy = true;
+
     const anyLiveHand = this.players.some((p) =>
       p.hands.some((h) => {
         const ev = evaluateHand(h.cards, h.isSplitHand);
@@ -707,25 +751,26 @@ class BlackjackApp {
       })
     );
 
-    if (this.rules.dealerMode === 'auto') {
+    if (!this.dealerHoleRevealed) {
       await sleep(350);
       this.shoe.revealCard(this.dealerCards[1]);
       this.dealerHoleRevealed = true;
       sound.playFlip();
       this.render();
       await sleep(450);
-
-      if (anyLiveHand) {
-        while (shouldDealerHit(this.dealerCards, this.rules)) {
-          this.dealerCards.push(this.shoe.draw(false));
-          sound.playCard();
-          this.render();
-          await sleep(500);
-        }
-      }
-      this._settleAllHands();
     }
-    // In 'manual' mode, dealer uses their 180-deg controls to Reveal, Hit, and Stand
+
+    if (anyLiveHand) {
+      while (shouldDealerHit(this.dealerCards, this.rules)) {
+        this.dealerCards.push(this.shoe.draw(false));
+        sound.playCard();
+        this.render();
+        await sleep(500);
+      }
+    }
+
+    this.isBusy = false;
+    this._settleAllHands();
   }
 
   dealerRevealHole() {
@@ -751,6 +796,8 @@ class BlackjackApp {
 
   async dealerHit() {
     if (this.phase !== 'dealer_turn' || !this.dealerHoleRevealed || this.isBusy) return;
+    if (!shouldDealerHit(this.dealerCards, this.rules)) return;
+
     this.isBusy = true;
     this.dealerCards.push(this.shoe.draw(false));
     sound.playCard();
@@ -763,11 +810,14 @@ class BlackjackApp {
       sound.playBust();
       await sleep(400);
       this._settleAllHands();
+    } else {
+      this.render();
     }
   }
 
   dealerStand() {
     if (this.phase !== 'dealer_turn' || !this.dealerHoleRevealed || this.isBusy) return;
+    if (shouldDealerHit(this.dealerCards, this.rules)) return;
     this._settleAllHands();
   }
 
@@ -978,9 +1028,10 @@ class BlackjackApp {
   }
 
   render() {
-    // Perspective & Sound
+    // Perspective & Sound & Dealer Mode
     this.dom.body.classList.toggle('dual-perspective', this.rules.dualPerspective);
     this.dom.perspectiveLabel.textContent = this.rules.dualPerspective ? 'Dual View' : 'Single View';
+    this.dom.dealerModeLabel.textContent = this.rules.dealerMode === 'manual' ? 'Manual' : 'Auto';
     this.dom.soundIcon.textContent = this.rules.sound ? '🔊' : '🔇';
     this.dom.playersCountLabel.textContent = `${this.players.length} Seat${this.players.length > 1 ? 's' : ''}`;
 
@@ -1027,22 +1078,33 @@ class BlackjackApp {
 
     // Dealer controls (180-deg side)
     const hasBets = this._bettingPlayers().length > 0;
-    this.dom.btnDealerDeal.classList.toggle('hidden', !(this.phase === 'betting' && hasBets));
-    this.dom.btnDealerReveal.classList.toggle('hidden', !(this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && !this.dealerHoleRevealed));
-    this.dom.btnDealerHit.classList.toggle('hidden', !(this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && this.dealerHoleRevealed));
-    this.dom.btnDealerStand.classList.toggle('hidden', !(this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && this.dealerHoleRevealed));
-    this.dom.btnDealerNext.classList.toggle('hidden', this.phase !== 'settlement');
+    const isManualDealerTurn = this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual';
+    const dealerMustHit = isManualDealerTurn && this.dealerHoleRevealed && shouldDealerHit(this.dealerCards, this.rules);
+
+    this.dom.btnDealerDeal.classList.toggle('hidden', !(this.phase === 'betting' && hasBets && this.rules.dealerMode === 'manual'));
+    this.dom.btnDealerReveal.classList.toggle('hidden', !(isManualDealerTurn && !this.dealerHoleRevealed));
+    this.dom.btnDealerHit.classList.toggle('hidden', !(isManualDealerTurn && this.dealerHoleRevealed));
+    this.dom.btnDealerStand.classList.toggle('hidden', !(isManualDealerTurn && this.dealerHoleRevealed));
+    this.dom.btnDealerNext.classList.toggle('hidden', !(this.phase === 'settlement' && this.rules.dealerMode === 'manual'));
+
+    this.dom.btnDealerHit.disabled = this.isBusy || !dealerMustHit;
+    this.dom.btnDealerStand.disabled = this.isBusy || dealerMustHit;
 
     if (this.phase === 'betting') {
-      this.dom.dealerHint.textContent = hasBets ? 'Players ready — tap Deal Hand' : 'Waiting for player bets…';
+      if (this.rules.dealerMode === 'auto') {
+        this.dom.dealerHint.textContent = 'Auto-Dealer active — tap Ready / Deal';
+      } else {
+        this.dom.dealerHint.textContent = hasBets ? 'Players ready — tap Deal Hand' : 'Waiting for player bets…';
+      }
       this.dom.dealerHint.classList.remove('hidden');
     } else if (this.phase === 'player_turn') {
       const { p } = this._getCurrentTurn();
       this.dom.dealerHint.textContent = p ? `${p.name} is acting…` : '';
       this.dom.dealerHint.classList.remove('hidden');
-    } else if (this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && this.dealerHoleRevealed) {
-      const mustHit = shouldDealerHit(this.dealerCards, this.rules);
-      this.dom.dealerHint.textContent = mustHit ? `Rule suggests: Hit (${dEv.total})` : `Rule suggests: Stand (${dEv.total})`;
+    } else if (isManualDealerTurn && this.dealerHoleRevealed) {
+      this.dom.dealerHint.textContent = dealerMustHit
+        ? `Must hit below 17 (${dEv.display})`
+        : `Reached ${dEv.display} — Dealer must stand`;
       this.dom.dealerHint.classList.remove('hidden');
     } else {
       this.dom.dealerHint.classList.add('hidden');

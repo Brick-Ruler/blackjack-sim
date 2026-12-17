@@ -79,8 +79,10 @@ html, body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  border: 6px solid #1e110a;
-  box-shadow: inset 0 0 0 2px rgba(212, 175, 55, 0.25);
+  border: 8px solid #23120b;
+  box-shadow:
+    inset 0 0 0 2px rgba(212, 175, 55, 0.35),
+    inset 0 0 22px rgba(0, 0, 0, 0.75);
   z-index: 20;
 }
 
@@ -580,8 +582,9 @@ body.dual-perspective .dealer-zone {
 }
 
 .card-front {
-  background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+  background: linear-gradient(165deg, #ffffff 0%, #f8fafc 60%, #e2e8f0 100%);
   border: 1px solid #cbd5e1;
+  box-shadow: var(--shadow-card), inset 0 0 0 2px rgba(255, 255, 255, 0.9);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -621,18 +624,21 @@ body.dual-perspective .dealer-zone {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 1.5rem;
-  opacity: 0.9;
+  font-size: 1.55rem;
+  opacity: 0.92;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08));
 }
 
 .card-back {
   transform: rotateY(180deg);
-  background: #7f1d1d;
+  background-color: #6b1414;
   border: 2.5px solid #f8fafc;
+  box-shadow: var(--shadow-card), inset 0 0 0 2px rgba(212, 175, 55, 0.45);
   background-image:
-    radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.35) 1px, transparent 1px),
-    repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0 4px, transparent 4px 8px);
-  background-size: 10px 10px, auto;
+    radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.45) 1.5px, transparent 1.5px),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.09) 0 3px, transparent 3px 6px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.16) 0 3px, transparent 3px 6px);
+  background-size: 10px 10px, auto, auto;
 }
 
 @keyframes dealCard {
@@ -729,6 +735,48 @@ body.dual-perspective .dealer-zone {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
+}
+
+/* Optional Basic Strategy Tip */
+.tip-btn {
+  background: rgba(212, 175, 55, 0.14);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  color: var(--gold-bright);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.tip-btn:active {
+  transform: scale(0.94);
+  background: rgba(212, 175, 55, 0.28);
+}
+
+.tip-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(15, 52, 34, 0.95);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  color: #fef3c7;
+  animation: popIn 0.2s ease-out;
+}
+
+.tip-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.8rem;
+  padding: 2px 4px;
 }
 
 /* Buttons */
