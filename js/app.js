@@ -1,0 +1,1209 @@
+import { Shoe } from './shoe.js';
+import {
+  DEFAULT_RULES,
+  evaluateHand,
+  canDouble,
+  canSplit,
+  canSurrender,
+  shouldDealerHit
+} from './rules.js';
+import { sound } from './sound.js';
+
+const STORAGE_KEY = 'royal_felt_blackjack_v1';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const formatMoney = (n) => {
+  const num = Math.round(n * 100) / 100;
+  return Number.isInteger(num) ? `$${num.toLocaleString()}` : `$${num.toFixed(2)}`;
+};
+
+function createPlayer(id, name, stack = 1000) {
+  return {
+    id,
+    name,
+    stack,
+    currentBet: 0,
+    lastBet: 25,
+    sittingOut: false,
+    insuranceBet: 0,
+    hands: []
+  };
+}
+
+class BlackjackApp {
+  constructor() {
+    this.rules = { ...DEFAULT_RULES };
+    this.players = [
+      createPlayer(1, 'Player 1', 1000),
+      createPlayer(2, 'Player 2', 1000)
+    ];
+    this.nextPlayerId = 3;
+    this.shoe = new Shoe(this.rules.decks, this.rules.penetration);
+
+    this.phase = 'betting'; // betting | dealing | insurance | player_turn | dealer_turn | settlement
+    this.dealerCards = [];
+    this.dealerHoleRevealed = false;
+    this.activeBetSeatIdx = 0;
+    this.activeTurn = { playerIdx: 0, handIdx: 0 };
+    this.insuranceIdx = 0;
+    this.editingStackPlayerId = null;
+    this.isBusy = false;
+
+    this._loadState();
+    this._cacheDom();
+    this._bindEvents();
+    this._syncRulesUI();
+    this.render();
+  }
+
+  _loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved.rules) {
+        this.rules = { ...DEFAULT_RULES, ...saved.rules };
+        this.shoe.configure(this.rules.decks, this.rules.penetration);
+      }
+      if (Array.isArray(saved.players) && saved.players.length > 0) {
+        this.players = saved.players.map((p, idx) => ({
+          ...createPlayer(p.id || idx + 1, p.name || `Player ${idx + 1}`, p.stack ?? 1000),
+          lastBet: p.lastBet ?? 25,
+          sittingOut: Boolean(p.sittingOut)
+        }));
+        this.nextPlayerId = Math.max(...this.players.map((p) => p.id)) + 1;
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+  }
+
+  _saveState() {
+    try {
+      const data = {
+        rules: this.rules,
+        players: this.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          stack: p.stack,
+          lastBet: p.lastBet,
+          sittingOut: p.sittingOut
+        }))
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // ignore quota errors
+    }
+  }
+
+  _cacheDom() {
+    this.dom = {
+      body: document.body,
+      feltRuleText: document.getElementById('felt-rule-text'),
+      dealerModeBadge: document.getElementById('dealer-mode-badge'),
+      shoeFill: document.getElementById('shoe-fill'),
+      shoeCardsLeft: document.getElementById('shoe-cards-left'),
+      shoeDecksLabel: document.getElementById('shoe-decks-label'),
+      dealerScore: document.getElementById('dealer-score'),
+      dealerCards: document.getElementById('dealer-cards'),
+      dealerStatus: document.getElementById('dealer-status'),
+      dealerHint: document.getElementById('dealer-turn-hint'),
+
+      btnDealerDeal: document.getElementById('btn-dealer-deal'),
+      btnDealerReveal: document.getElementById('btn-dealer-reveal'),
+      btnDealerHit: document.getElementById('btn-dealer-hit'),
+      btnDealerStand: document.getElementById('btn-dealer-stand'),
+      btnDealerNext: document.getElementById('btn-dealer-next'),
+
+      btnPerspective: document.getElementById('btn-toggle-perspective'),
+      perspectiveLabel: document.getElementById('perspective-label'),
+      btnPlayersModal: document.getElementById('btn-players-modal'),
+      playersCountLabel: document.getElementById('players-count-label'),
+      phasePill: document.getElementById('phase-pill'),
+      countHud: document.getElementById('count-hud'),
+      rcVal: document.getElementById('rc-val'),
+      tcVal: document.getElementById('tc-val'),
+      btnSound: document.getElementById('btn-sound'),
+      soundIcon: document.getElementById('sound-icon'),
+      btnRulesModal: document.getElementById('btn-rules-modal'),
+
+      seatsContainer: document.getElementById('seats-container'),
+
+      dockBetting: document.getElementById('dock-betting'),
+      dockInsurance: document.getElementById('dock-insurance'),
+      dockPlay: document.getElementById('dock-play'),
+      dockSettle: document.getElementById('dock-settle'),
+
+      bettingPlayerName: document.getElementById('betting-player-name'),
+      chipRack: document.getElementById('chip-rack'),
+      btnBetClear: document.getElementById('btn-bet-clear'),
+      btnBetRebet: document.getElementById('btn-bet-rebet'),
+      btnBetDouble: document.getElementById('btn-bet-double'),
+      btnBetAllin: document.getElementById('btn-bet-allin'),
+      btnBetDone: document.getElementById('btn-bet-done'),
+
+      insPlayerName: document.getElementById('ins-player-name'),
+      insCost: document.getElementById('ins-cost'),
+      btnInsNo: document.getElementById('btn-ins-no'),
+      btnInsYes: document.getElementById('btn-ins-yes'),
+
+      turnPlayerName: document.getElementById('turn-player-name'),
+      turnHandInfo: document.getElementById('turn-hand-info'),
+      btnHit: document.getElementById('btn-hit'),
+      btnStand: document.getElementById('btn-stand'),
+      btnDouble: document.getElementById('btn-double'),
+      btnSplit: document.getElementById('btn-split'),
+      btnSurrender: document.getElementById('btn-surrender'),
+
+      btnNextRound: document.getElementById('btn-next-round'),
+      btnRebetDeal: document.getElementById('btn-rebet-deal'),
+
+      modalPlayers: document.getElementById('modal-players'),
+      playersList: document.getElementById('players-list'),
+      btnAddPlayer: document.getElementById('btn-add-player'),
+
+      modalRules: document.getElementById('modal-rules'),
+      ruleDecks: document.getElementById('rule-decks'),
+      rulePenetration: document.getElementById('rule-penetration'),
+      ruleDealerMode: document.getElementById('rule-dealer-mode'),
+      ruleS17: document.getElementById('rule-s17'),
+      ruleBjPayout: document.getElementById('rule-bj-payout'),
+      ruleDouble: document.getElementById('rule-double'),
+      ruleDas: document.getElementById('rule-das'),
+      ruleSurrender: document.getElementById('rule-surrender'),
+      ruleInsurance: document.getElementById('rule-insurance'),
+      ruleCounting: document.getElementById('rule-counting'),
+      btnReshuffle: document.getElementById('btn-reshuffle'),
+      btnResetAll: document.getElementById('btn-reset-all'),
+
+      modalStack: document.getElementById('modal-stack'),
+      stackPlayerLabel: document.getElementById('stack-player-label'),
+      stackInput: document.getElementById('stack-input'),
+      btnSaveStack: document.getElementById('btn-save-stack')
+    };
+  }
+
+  _bindEvents() {
+    // Perspective toggle
+    this.dom.btnPerspective.addEventListener('click', () => {
+      this.rules.dualPerspective = !this.rules.dualPerspective;
+      this._saveState();
+      this.render();
+    });
+
+    // Sound toggle
+    this.dom.btnSound.addEventListener('click', () => {
+      this.rules.sound = !this.rules.sound;
+      sound.enabled = this.rules.sound;
+      this._saveState();
+      this.render();
+    });
+
+    // Modal open/close
+    this.dom.btnPlayersModal.addEventListener('click', () => {
+      this._renderPlayersModal();
+      this.dom.modalPlayers.classList.remove('hidden');
+    });
+
+    this.dom.btnRulesModal.addEventListener('click', () => {
+      this._syncRulesUI();
+      this.dom.modalRules.classList.remove('hidden');
+    });
+
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.close).classList.add('hidden');
+      });
+    });
+
+    document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) backdrop.classList.add('hidden');
+      });
+    });
+
+    // Add player
+    this.dom.btnAddPlayer.addEventListener('click', () => {
+      if (this.players.length >= 5) return;
+      const num = this.players.length + 1;
+      this.players.push(createPlayer(this.nextPlayerId++, `Player ${num}`, 1000));
+      this._saveState();
+      this._renderPlayersModal();
+      this.render();
+    });
+
+    // Chip rack betting
+    this.dom.chipRack.querySelectorAll('.chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (this.phase !== 'betting' || this.isBusy) return;
+        const val = Number(chip.dataset.value);
+        this._placeBetChip(val);
+      });
+    });
+
+    this.dom.btnBetClear.addEventListener('click', () => {
+      const p = this.players[this.activeBetSeatIdx];
+      if (!p || this.phase !== 'betting') return;
+      p.stack += p.currentBet;
+      p.currentBet = 0;
+      this._saveState();
+      this.render();
+    });
+
+    this.dom.btnBetRebet.addEventListener('click', () => {
+      const p = this.players[this.activeBetSeatIdx];
+      if (!p || this.phase !== 'betting') return;
+      const target = Math.min(p.lastBet || 25, p.stack + p.currentBet);
+      p.stack += p.currentBet;
+      p.currentBet = target;
+      p.stack -= target;
+      sound.playChip();
+      this._saveState();
+      this.render();
+    });
+
+    this.dom.btnBetDouble.addEventListener('click', () => {
+      const p = this.players[this.activeBetSeatIdx];
+      if (!p || this.phase !== 'betting' || p.currentBet === 0) return;
+      const add = Math.min(p.currentBet, p.stack);
+      if (add > 0) {
+        p.currentBet += add;
+        p.stack -= add;
+        sound.playChip();
+        this._saveState();
+        this.render();
+      }
+    });
+
+    this.dom.btnBetAllin.addEventListener('click', () => {
+      const p = this.players[this.activeBetSeatIdx];
+      if (!p || this.phase !== 'betting') return;
+      if (p.stack > 0) {
+        p.currentBet += p.stack;
+        p.stack = 0;
+        sound.playChip();
+        this._saveState();
+        this.render();
+      }
+    });
+
+    this.dom.btnBetDone.addEventListener('click', () => this.startDeal());
+    this.dom.btnDealerDeal.addEventListener('click', () => this.startDeal());
+
+    // Insurance
+    this.dom.btnInsNo.addEventListener('click', () => this._handleInsurance(false));
+    this.dom.btnInsYes.addEventListener('click', () => this._handleInsurance(true));
+
+    // Player play actions
+    this.dom.btnHit.addEventListener('click', () => this.playerHit());
+    this.dom.btnStand.addEventListener('click', () => this.playerStand());
+    this.dom.btnDouble.addEventListener('click', () => this.playerDouble());
+    this.dom.btnSplit.addEventListener('click', () => this.playerSplit());
+    this.dom.btnSurrender.addEventListener('click', () => this.playerSurrender());
+
+    // Dealer manual controls
+    this.dom.btnDealerReveal.addEventListener('click', () => this.dealerRevealHole());
+    this.dom.btnDealerHit.addEventListener('click', () => this.dealerHit());
+    this.dom.btnDealerStand.addEventListener('click', () => this.dealerStand());
+    this.dom.btnDealerNext.addEventListener('click', () => this.resetForNextRound(false));
+
+    // Settlement dock
+    this.dom.btnNextRound.addEventListener('click', () => this.resetForNextRound(false));
+    this.dom.btnRebetDeal.addEventListener('click', () => this.resetForNextRound(true));
+
+    // Stack modal quick buttons
+    this.dom.modalStack.querySelectorAll('.quick-add').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cur = Number(this.dom.stackInput.value) || 0;
+        this.dom.stackInput.value = cur + Number(btn.dataset.add);
+      });
+    });
+
+    this.dom.modalStack.querySelectorAll('.quick-set').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.dom.stackInput.value = Number(btn.dataset.set);
+      });
+    });
+
+    this.dom.btnSaveStack.addEventListener('click', () => {
+      const p = this.players.find((x) => x.id === this.editingStackPlayerId);
+      if (p) {
+        const val = Math.max(0, Math.floor(Number(this.dom.stackInput.value) || 0));
+        p.stack = val;
+        this._saveState();
+        this.render();
+      }
+      this.dom.modalStack.classList.add('hidden');
+    });
+
+    // Rules bindings
+    const bindRule = (el, key, parser = (v) => v) => {
+      el.addEventListener('change', () => {
+        const val = el.type === 'checkbox' ? el.checked : parser(el.value);
+        this.rules[key] = val;
+        if (key === 'decks' || key === 'penetration') {
+          this.shoe.configure(this.rules.decks, this.rules.penetration);
+        }
+        this._saveState();
+        this.render();
+      });
+    };
+
+    bindRule(this.dom.ruleDecks, 'decks', Number);
+    bindRule(this.dom.rulePenetration, 'penetration', Number);
+    bindRule(this.dom.ruleDealerMode, 'dealerMode');
+    bindRule(this.dom.ruleS17, 'soft17');
+    bindRule(this.dom.ruleBjPayout, 'bjPayout', Number);
+    bindRule(this.dom.ruleDouble, 'doubleRule');
+    bindRule(this.dom.ruleDas, 'das');
+    bindRule(this.dom.ruleSurrender, 'surrender');
+    bindRule(this.dom.ruleInsurance, 'insurance');
+    bindRule(this.dom.ruleCounting, 'showCount');
+
+    this.dom.btnReshuffle.addEventListener('click', () => {
+      this.shoe.shuffle();
+      sound.playFlip();
+      this.render();
+      this.dom.modalRules.classList.add('hidden');
+    });
+
+    this.dom.btnResetAll.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      this.rules = { ...DEFAULT_RULES };
+      this.players = [
+        createPlayer(1, 'Player 1', 1000),
+        createPlayer(2, 'Player 2', 1000)
+      ];
+      this.nextPlayerId = 3;
+      this.shoe = new Shoe(this.rules.decks, this.rules.penetration);
+      this.dealerCards = [];
+      this.phase = 'betting';
+      this.activeBetSeatIdx = 0;
+      this._syncRulesUI();
+      this.render();
+      this.dom.modalRules.classList.add('hidden');
+    });
+  }
+
+  _syncRulesUI() {
+    this.dom.ruleDecks.value = String(this.rules.decks);
+    this.dom.rulePenetration.value = String(this.rules.penetration);
+    this.dom.ruleDealerMode.value = this.rules.dealerMode;
+    this.dom.ruleS17.value = this.rules.soft17;
+    this.dom.ruleBjPayout.value = String(this.rules.bjPayout);
+    this.dom.ruleDouble.value = this.rules.doubleRule;
+    this.dom.ruleDas.checked = this.rules.das;
+    this.dom.ruleSurrender.checked = this.rules.surrender;
+    this.dom.ruleInsurance.checked = this.rules.insurance;
+    this.dom.ruleCounting.checked = this.rules.showCount;
+    sound.enabled = this.rules.sound;
+  }
+
+  _placeBetChip(amount) {
+    const p = this.players[this.activeBetSeatIdx];
+    if (!p || p.sittingOut) return;
+    if (p.stack < amount) return;
+    p.stack -= amount;
+    p.currentBet += amount;
+    sound.playChip();
+    this._saveState();
+    this.render();
+  }
+
+  _bettingPlayers() {
+    return this.players.filter((p) => !p.sittingOut && p.currentBet > 0);
+  }
+
+  async startDeal() {
+    if (this.isBusy || this.phase !== 'betting') return;
+    const activePlayers = this._bettingPlayers();
+    if (activePlayers.length === 0) return;
+
+    if (this.shoe.needsReshuffle()) {
+      this.shoe.shuffle();
+    }
+
+    this.isBusy = true;
+    this.phase = 'dealing';
+    this.dealerCards = [];
+    this.dealerHoleRevealed = false;
+
+    for (const p of this.players) {
+      p.insuranceBet = 0;
+      if (!p.sittingOut && p.currentBet > 0) {
+        p.lastBet = p.currentBet;
+        p.hands = [{
+          cards: [],
+          bet: p.currentBet,
+          isSplitHand: false,
+          isSplitAces: false,
+          isDoubled: false,
+          isStood: false,
+          isSurrendered: false,
+          outcome: null,
+          payoutLabel: ''
+        }];
+        p.currentBet = 0;
+      } else {
+        p.hands = [];
+      }
+    }
+    this.render();
+
+    // Deal 1st card to each player, then dealer upcard
+    for (const p of activePlayers) {
+      p.hands[0].cards.push(this.shoe.draw(false));
+      sound.playCard();
+      this.render();
+      await sleep(210);
+    }
+    this.dealerCards.push(this.shoe.draw(false));
+    sound.playCard();
+    this.render();
+    await sleep(210);
+
+    // Deal 2nd card to each player, then dealer hole card (face down)
+    for (const p of activePlayers) {
+      p.hands[0].cards.push(this.shoe.draw(false));
+      sound.playCard();
+      this.render();
+      await sleep(210);
+    }
+    this.dealerCards.push(this.shoe.draw(true));
+    sound.playCard();
+    this.render();
+    await sleep(250);
+
+    this.isBusy = false;
+
+    // Offer insurance if dealer upcard is Ace
+    if (this.rules.insurance && this.dealerCards[0].rank === 'A') {
+      const eligible = activePlayers.some((p) => p.stack >= Math.floor(p.hands[0].bet / 2));
+      if (eligible) {
+        this.phase = 'insurance';
+        this.insuranceIdx = this.players.findIndex((p) => p.hands.length > 0 && p.stack >= Math.floor(p.hands[0].bet / 2));
+        this.render();
+        return;
+      }
+    }
+
+    await this._afterInsurance();
+  }
+
+  async _handleInsurance(buy) {
+    if (this.phase !== 'insurance' || this.isBusy) return;
+    const p = this.players[this.insuranceIdx];
+    if (p && buy) {
+      const cost = Math.floor(p.hands[0].bet / 2);
+      if (p.stack >= cost) {
+        p.stack -= cost;
+        p.insuranceBet = cost;
+        sound.playChip();
+      }
+    }
+
+    // Find next eligible player
+    let next = this.insuranceIdx + 1;
+    while (next < this.players.length) {
+      const cand = this.players[next];
+      if (cand.hands.length > 0 && cand.stack >= Math.floor(cand.hands[0].bet / 2)) {
+        break;
+      }
+      next++;
+    }
+
+    if (next < this.players.length) {
+      this.insuranceIdx = next;
+      this.render();
+    } else {
+      await this._afterInsurance();
+    }
+  }
+
+  async _afterInsurance() {
+    // Check dealer natural blackjack (peek on A or 10-value)
+    const upVal = this.dealerCards[0].value;
+    const holeVal = this.dealerCards[1].value;
+    const dealerHasBJ = upVal + holeVal === 21;
+
+    if (dealerHasBJ) {
+      this.shoe.revealCard(this.dealerCards[1]);
+      this.dealerHoleRevealed = true;
+      sound.playFlip();
+      this._settleAllHands();
+      return;
+    }
+
+    // Mark any player natural blackjacks as stood
+    for (const p of this.players) {
+      if (p.hands.length === 1) {
+        const ev = evaluateHand(p.hands[0].cards, false);
+        if (ev.isBlackjack) {
+          p.hands[0].isStood = true;
+        }
+      }
+    }
+
+    this.phase = 'player_turn';
+    this.activeTurn = { playerIdx: 0, handIdx: 0 };
+    this._advanceTurn(true);
+  }
+
+  _advanceTurn(fromStart = false) {
+    let pIdx = fromStart ? 0 : this.activeTurn.playerIdx;
+    let hIdx = fromStart ? 0 : this.activeTurn.handIdx;
+
+    while (pIdx < this.players.length) {
+      const p = this.players[pIdx];
+      while (hIdx < p.hands.length) {
+        const h = p.hands[hIdx];
+        const ev = evaluateHand(h.cards, h.isSplitHand);
+        if (!h.isStood && !h.isSurrendered && !ev.isBust && !ev.isTwentyOne) {
+          this.activeTurn = { playerIdx: pIdx, handIdx: hIdx };
+          this.render();
+          this._scrollActiveSeatIntoView(p.id);
+          return;
+        }
+        hIdx++;
+      }
+      pIdx++;
+      hIdx = 0;
+    }
+
+    // All players finished -> Dealer turn
+    this._startDealerTurn();
+  }
+
+  _scrollActiveSeatIntoView(playerId) {
+    const el = this.dom.seatsContainer.querySelector(`[data-player-id="${playerId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }
+
+  _getCurrentTurn() {
+    const p = this.players[this.activeTurn.playerIdx];
+    const h = p ? p.hands[this.activeTurn.handIdx] : null;
+    return { p, h };
+  }
+
+  async playerHit() {
+    if (this.phase !== 'player_turn' || this.isBusy) return;
+    const { h } = this._getCurrentTurn();
+    if (!h) return;
+
+    this.isBusy = true;
+    h.cards.push(this.shoe.draw(false));
+    sound.playCard();
+    this.render();
+    await sleep(260);
+    this.isBusy = false;
+
+    const ev = evaluateHand(h.cards, h.isSplitHand);
+    if (ev.isBust) {
+      sound.playBust();
+      this._advanceTurn();
+    } else if (ev.isTwentyOne) {
+      h.isStood = true;
+      this._advanceTurn();
+    }
+  }
+
+  playerStand() {
+    if (this.phase !== 'player_turn' || this.isBusy) return;
+    const { h } = this._getCurrentTurn();
+    if (!h) return;
+    h.isStood = true;
+    this._advanceTurn();
+  }
+
+  async playerDouble() {
+    if (this.phase !== 'player_turn' || this.isBusy) return;
+    const { p, h } = this._getCurrentTurn();
+    if (!canDouble(h, this.rules, p.stack)) return;
+
+    this.isBusy = true;
+    p.stack -= h.bet;
+    h.bet *= 2;
+    h.isDoubled = true;
+    sound.playChip();
+    h.cards.push(this.shoe.draw(false));
+    sound.playCard();
+    this.render();
+    await sleep(300);
+    this.isBusy = false;
+
+    const ev = evaluateHand(h.cards, h.isSplitHand);
+    if (ev.isBust) sound.playBust();
+    h.isStood = true;
+    this._advanceTurn();
+  }
+
+  async playerSplit() {
+    if (this.phase !== 'player_turn' || this.isBusy) return;
+    const { p, h } = this._getCurrentTurn();
+    if (!canSplit(h, p.hands, this.rules, p.stack)) return;
+
+    this.isBusy = true;
+    p.stack -= h.bet;
+    sound.playChip();
+
+    const isAces = h.cards[0].rank === 'A';
+    const card1 = h.cards[0];
+    const card2 = h.cards[1];
+
+    const hand1 = {
+      cards: [card1, this.shoe.draw(false)],
+      bet: h.bet,
+      isSplitHand: true,
+      isSplitAces: isAces,
+      isDoubled: false,
+      isStood: isAces,
+      isSurrendered: false,
+      outcome: null,
+      payoutLabel: ''
+    };
+
+    const hand2 = {
+      cards: [card2, this.shoe.draw(false)],
+      bet: h.bet,
+      isSplitHand: true,
+      isSplitAces: isAces,
+      isDoubled: false,
+      isStood: isAces,
+      isSurrendered: false,
+      outcome: null,
+      payoutLabel: ''
+    };
+
+    p.hands.splice(this.activeTurn.handIdx, 1, hand1, hand2);
+    sound.playCard();
+    this.render();
+    await sleep(300);
+    this.isBusy = false;
+
+    this._advanceTurn();
+  }
+
+  playerSurrender() {
+    if (this.phase !== 'player_turn' || this.isBusy) return;
+    const { p, h } = this._getCurrentTurn();
+    if (!canSurrender(h, p.hands, this.rules)) return;
+
+    h.isSurrendered = true;
+    p.stack += h.bet * 0.5;
+    this._advanceTurn();
+  }
+
+  async _startDealerTurn() {
+    this.phase = 'dealer_turn';
+    this.render();
+
+    const anyLiveHand = this.players.some((p) =>
+      p.hands.some((h) => {
+        const ev = evaluateHand(h.cards, h.isSplitHand);
+        return !h.isSurrendered && !ev.isBust && !ev.isBlackjack;
+      })
+    );
+
+    if (this.rules.dealerMode === 'auto') {
+      await sleep(350);
+      this.shoe.revealCard(this.dealerCards[1]);
+      this.dealerHoleRevealed = true;
+      sound.playFlip();
+      this.render();
+      await sleep(450);
+
+      if (anyLiveHand) {
+        while (shouldDealerHit(this.dealerCards, this.rules)) {
+          this.dealerCards.push(this.shoe.draw(false));
+          sound.playCard();
+          this.render();
+          await sleep(500);
+        }
+      }
+      this._settleAllHands();
+    }
+    // In 'manual' mode, dealer uses their 180-deg controls to Reveal, Hit, and Stand
+  }
+
+  dealerRevealHole() {
+    if (this.phase !== 'dealer_turn' || this.dealerHoleRevealed) return;
+    this.shoe.revealCard(this.dealerCards[1]);
+    this.dealerHoleRevealed = true;
+    sound.playFlip();
+
+    const anyLiveHand = this.players.some((p) =>
+      p.hands.some((h) => {
+        const ev = evaluateHand(h.cards, h.isSplitHand);
+        return !h.isSurrendered && !ev.isBust && !ev.isBlackjack;
+      })
+    );
+
+    if (!anyLiveHand) {
+      this.render();
+      setTimeout(() => this._settleAllHands(), 550);
+    } else {
+      this.render();
+    }
+  }
+
+  async dealerHit() {
+    if (this.phase !== 'dealer_turn' || !this.dealerHoleRevealed || this.isBusy) return;
+    this.isBusy = true;
+    this.dealerCards.push(this.shoe.draw(false));
+    sound.playCard();
+    this.render();
+    await sleep(300);
+    this.isBusy = false;
+
+    const ev = evaluateHand(this.dealerCards);
+    if (ev.isBust) {
+      sound.playBust();
+      await sleep(400);
+      this._settleAllHands();
+    }
+  }
+
+  dealerStand() {
+    if (this.phase !== 'dealer_turn' || !this.dealerHoleRevealed || this.isBusy) return;
+    this._settleAllHands();
+  }
+
+  _settleAllHands() {
+    this.phase = 'settlement';
+    const dealerEv = evaluateHand(this.dealerCards);
+    let anyWin = false;
+    let anyBJ = false;
+
+    for (const p of this.players) {
+      // Insurance payout
+      if (p.insuranceBet > 0 && dealerEv.isBlackjack) {
+        p.stack += p.insuranceBet * 3; // original + 2:1
+      }
+
+      for (const h of p.hands) {
+        const ev = evaluateHand(h.cards, h.isSplitHand);
+
+        if (h.isSurrendered) {
+          h.outcome = 'surrender';
+          h.payoutLabel = `SURRENDER (-${formatMoney(h.bet * 0.5)})`;
+          continue;
+        }
+
+        if (ev.isBust) {
+          h.outcome = 'lose';
+          h.payoutLabel = 'BUST';
+          continue;
+        }
+
+        if (ev.isBlackjack && !dealerEv.isBlackjack) {
+          const winAmt = h.bet * this.rules.bjPayout;
+          p.stack += h.bet + winAmt;
+          h.outcome = 'bj';
+          h.payoutLabel = `BLACKJACK +${formatMoney(winAmt)}`;
+          anyBJ = true;
+          continue;
+        }
+
+        if (dealerEv.isBlackjack && !ev.isBlackjack) {
+          h.outcome = 'lose';
+          h.payoutLabel = 'DEALER BJ';
+          continue;
+        }
+
+        if (dealerEv.isBust || ev.total > dealerEv.total) {
+          p.stack += h.bet * 2;
+          h.outcome = 'win';
+          h.payoutLabel = `WIN +${formatMoney(h.bet)}`;
+          anyWin = true;
+        } else if (ev.total === dealerEv.total) {
+          p.stack += h.bet;
+          h.outcome = 'push';
+          h.payoutLabel = 'PUSH';
+        } else {
+          h.outcome = 'lose';
+          h.payoutLabel = 'LOSE';
+        }
+      }
+    }
+
+    if (anyBJ) sound.playBlackjack();
+    else if (anyWin) sound.playWin();
+
+    this._saveState();
+    this.render();
+  }
+
+  resetForNextRound(rebetAndDeal = false) {
+    if (this.isBusy) return;
+    this.dealerCards = [];
+    this.dealerHoleRevealed = false;
+    this.phase = 'betting';
+
+    for (const p of this.players) {
+      p.hands = [];
+      p.insuranceBet = 0;
+      p.currentBet = 0;
+    }
+
+    if (rebetAndDeal) {
+      let placed = 0;
+      for (const p of this.players) {
+        if (!p.sittingOut && p.stack > 0) {
+          const amt = Math.min(p.lastBet || 25, p.stack);
+          if (amt > 0) {
+            p.currentBet = amt;
+            p.stack -= amt;
+            placed++;
+          }
+        }
+      }
+      this._saveState();
+      this.render();
+      if (placed > 0) {
+        this.startDeal();
+      }
+      return;
+    }
+
+    this._saveState();
+    this.render();
+  }
+
+  _openStackModal(playerId) {
+    if (this.phase !== 'betting' && this.phase !== 'settlement') return;
+    const p = this.players.find((x) => x.id === playerId);
+    if (!p) return;
+    this.editingStackPlayerId = playerId;
+    this.dom.stackPlayerLabel.textContent = `${p.name} — Current Stack`;
+    this.dom.stackInput.value = p.stack;
+    this.dom.modalStack.classList.remove('hidden');
+  }
+
+  _renderPlayersModal() {
+    const canEditSeats = this.phase === 'betting' || this.phase === 'settlement';
+    this.dom.playersList.innerHTML = '';
+
+    this.players.forEach((p) => {
+      const row = document.createElement('div');
+      row.className = 'player-editor-row';
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.value = p.name;
+      nameInput.maxLength = 16;
+      nameInput.addEventListener('change', () => {
+        p.name = nameInput.value.trim() || 'Player';
+        this._saveState();
+        this.render();
+      });
+
+      const stackInput = document.createElement('input');
+      stackInput.type = 'number';
+      stackInput.value = p.stack;
+      stackInput.min = 0;
+      stackInput.disabled = !canEditSeats;
+      stackInput.addEventListener('change', () => {
+        p.stack = Math.max(0, Math.floor(Number(stackInput.value) || 0));
+        this._saveState();
+        this.render();
+      });
+
+      const sitBtn = document.createElement('button');
+      sitBtn.className = 'btn btn-ghost btn-sm';
+      sitBtn.textContent = p.sittingOut ? 'Sit In' : 'Sit Out';
+      sitBtn.disabled = !canEditSeats;
+      sitBtn.addEventListener('click', () => {
+        p.sittingOut = !p.sittingOut;
+        if (p.sittingOut && p.currentBet > 0) {
+          p.stack += p.currentBet;
+          p.currentBet = 0;
+        }
+        this._saveState();
+        this._renderPlayersModal();
+        this.render();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn btn-ghost btn-sm';
+      delBtn.textContent = '✕';
+      delBtn.disabled = !canEditSeats || this.players.length <= 1;
+      delBtn.addEventListener('click', () => {
+        if (this.players.length <= 1) return;
+        this.players = this.players.filter((x) => x.id !== p.id);
+        if (this.activeBetSeatIdx >= this.players.length) {
+          this.activeBetSeatIdx = 0;
+        }
+        this._saveState();
+        this._renderPlayersModal();
+        this.render();
+      });
+
+      row.append(nameInput, stackInput, sitBtn, delBtn);
+      this.dom.playersList.appendChild(row);
+    });
+
+    this.dom.btnAddPlayer.disabled = !canEditSeats || this.players.length >= 5;
+  }
+
+  _createCardEl(card) {
+    const slot = document.createElement('div');
+    slot.className = `card-slot${card.faceDown ? ' face-down' : ''}`;
+
+    const inner = document.createElement('div');
+    inner.className = 'card-inner';
+
+    const front = document.createElement('div');
+    front.className = `card-face card-front ${card.color}`;
+    front.innerHTML = `
+      <div class="card-corner">
+        <span class="card-rank">${card.rank}</span>
+        <span class="card-suit-sm">${card.suit}</span>
+      </div>
+      <div class="card-center-suit">${card.suit}</div>
+      <div class="card-corner bottom">
+        <span class="card-rank">${card.rank}</span>
+        <span class="card-suit-sm">${card.suit}</span>
+      </div>
+    `;
+
+    const back = document.createElement('div');
+    back.className = 'card-face card-back';
+
+    inner.append(front, back);
+    slot.appendChild(inner);
+    return slot;
+  }
+
+  render() {
+    // Perspective & Sound
+    this.dom.body.classList.toggle('dual-perspective', this.rules.dualPerspective);
+    this.dom.perspectiveLabel.textContent = this.rules.dualPerspective ? 'Dual View' : 'Single View';
+    this.dom.soundIcon.textContent = this.rules.sound ? '🔊' : '🔇';
+    this.dom.playersCountLabel.textContent = `${this.players.length} Seat${this.players.length > 1 ? 's' : ''}`;
+
+    // Felt rule text
+    const bjLabel = this.rules.bjPayout === 1.5 ? '3 TO 2' : '6 TO 5';
+    const s17Label = this.rules.soft17 === 'S17' ? 'DEALER STANDS ON ALL 17s' : 'DEALER HITS SOFT 17';
+    this.dom.feltRuleText.textContent = `BLACKJACK PAYS ${bjLabel} • ${s17Label}`;
+    this.dom.dealerModeBadge.textContent = this.rules.dealerMode.toUpperCase();
+
+    // Shoe widget
+    const pct = Math.max(0, Math.min(100, (this.shoe.remaining / this.shoe.totalCards) * 100));
+    this.dom.shoeFill.style.width = `${pct}%`;
+    this.dom.shoeCardsLeft.textContent = this.shoe.remaining;
+    this.dom.shoeDecksLabel.textContent = `${this.shoe.decks}D`;
+
+    // Count HUD
+    this.dom.countHud.classList.toggle('hidden', !this.rules.showCount);
+    this.dom.rcVal.textContent = this.shoe.runningCount > 0 ? `+${this.shoe.runningCount}` : String(this.shoe.runningCount);
+    const tc = this.shoe.trueCount;
+    this.dom.tcVal.textContent = tc > 0 ? `+${tc.toFixed(1)}` : tc.toFixed(1);
+
+    // Phase pill
+    const phaseMap = {
+      betting: 'PLACE BETS',
+      dealing: 'DEALING…',
+      insurance: 'INSURANCE?',
+      player_turn: 'PLAYER TURN',
+      dealer_turn: 'DEALER TURN',
+      settlement: 'ROUND COMPLETE'
+    };
+    this.dom.phasePill.textContent = phaseMap[this.phase] || '';
+
+    // Dealer cards & score
+    this.dom.dealerCards.innerHTML = '';
+    this.dealerCards.forEach((c) => this.dom.dealerCards.appendChild(this._createCardEl(c)));
+
+    const dEv = evaluateHand(this.dealerCards);
+    this.dom.dealerScore.textContent = dEv.display;
+    this.dom.dealerScore.className = 'score-badge';
+    if (dEv.total === 0) this.dom.dealerScore.classList.add('empty');
+    else if (dEv.isBlackjack) this.dom.dealerScore.classList.add('bj');
+    else if (dEv.isBust) this.dom.dealerScore.classList.add('bust');
+    else if (dEv.isTwentyOne) this.dom.dealerScore.classList.add('twentyone');
+
+    // Dealer controls (180-deg side)
+    const hasBets = this._bettingPlayers().length > 0;
+    this.dom.btnDealerDeal.classList.toggle('hidden', !(this.phase === 'betting' && hasBets));
+    this.dom.btnDealerReveal.classList.toggle('hidden', !(this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && !this.dealerHoleRevealed));
+    this.dom.btnDealerHit.classList.toggle('hidden', !(this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && this.dealerHoleRevealed));
+    this.dom.btnDealerStand.classList.toggle('hidden', !(this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && this.dealerHoleRevealed));
+    this.dom.btnDealerNext.classList.toggle('hidden', this.phase !== 'settlement');
+
+    if (this.phase === 'betting') {
+      this.dom.dealerHint.textContent = hasBets ? 'Players ready — tap Deal Hand' : 'Waiting for player bets…';
+      this.dom.dealerHint.classList.remove('hidden');
+    } else if (this.phase === 'player_turn') {
+      const { p } = this._getCurrentTurn();
+      this.dom.dealerHint.textContent = p ? `${p.name} is acting…` : '';
+      this.dom.dealerHint.classList.remove('hidden');
+    } else if (this.phase === 'dealer_turn' && this.rules.dealerMode === 'manual' && this.dealerHoleRevealed) {
+      const mustHit = shouldDealerHit(this.dealerCards, this.rules);
+      this.dom.dealerHint.textContent = mustHit ? `Rule suggests: Hit (${dEv.total})` : `Rule suggests: Stand (${dEv.total})`;
+      this.dom.dealerHint.classList.remove('hidden');
+    } else {
+      this.dom.dealerHint.classList.add('hidden');
+    }
+
+    // Render seats
+    this._renderSeats();
+
+    // Render bottom dock
+    this._renderDock();
+  }
+
+  _renderSeats() {
+    this.dom.seatsContainer.innerHTML = '';
+
+    this.players.forEach((p, idx) => {
+      const seat = document.createElement('div');
+      const isBetSelected = this.phase === 'betting' && idx === this.activeBetSeatIdx;
+      const isTurn = this.phase === 'player_turn' && idx === this.activeTurn.playerIdx;
+      const isInsTurn = this.phase === 'insurance' && idx === this.insuranceIdx;
+
+      seat.className = 'seat-card';
+      seat.dataset.playerId = p.id;
+      if (isBetSelected || isTurn || isInsTurn) seat.classList.add('active-turn');
+      if (p.sittingOut) seat.classList.add('sitting-out');
+
+      // Header
+      const header = document.createElement('div');
+      header.className = 'seat-header';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'seat-name';
+      nameEl.textContent = p.name;
+
+      const stackBtn = document.createElement('button');
+      stackBtn.className = 'seat-stack-btn';
+      stackBtn.title = 'Tap to customize stack';
+      stackBtn.textContent = formatMoney(p.stack);
+      stackBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._openStackModal(p.id);
+      });
+
+      header.append(nameEl, stackBtn);
+
+      // Hands area
+      const handsWrap = document.createElement('div');
+      handsWrap.className = 'seat-hands';
+
+      if (p.hands.length === 0) {
+        const box = document.createElement('div');
+        box.className = 'hand-box';
+        const betPill = document.createElement('span');
+        betPill.className = `bet-pill${p.currentBet === 0 ? ' empty' : ''}`;
+        betPill.textContent = p.sittingOut ? 'SITTING OUT' : (p.currentBet > 0 ? `BET ${formatMoney(p.currentBet)}` : 'NO BET');
+        box.appendChild(betPill);
+        handsWrap.appendChild(box);
+      } else {
+        p.hands.forEach((h, hIdx) => {
+          const box = document.createElement('div');
+          box.className = 'hand-box';
+          if (isTurn && hIdx === this.activeTurn.handIdx) box.classList.add('active-hand');
+
+          const meta = document.createElement('div');
+          meta.className = 'hand-meta-row';
+
+          const betPill = document.createElement('span');
+          betPill.className = 'bet-pill';
+          betPill.textContent = formatMoney(h.bet) + (h.isDoubled ? ' (2×)' : '');
+
+          const ev = evaluateHand(h.cards, h.isSplitHand);
+          const scoreBadge = document.createElement('span');
+          scoreBadge.className = 'score-badge';
+          scoreBadge.textContent = ev.display;
+          if (ev.isBlackjack) scoreBadge.classList.add('bj');
+          else if (ev.isBust) scoreBadge.classList.add('bust');
+          else if (ev.isTwentyOne) scoreBadge.classList.add('twentyone');
+
+          meta.append(betPill, scoreBadge);
+
+          const cardRow = document.createElement('div');
+          cardRow.className = 'card-row';
+          h.cards.forEach((c) => cardRow.appendChild(this._createCardEl(c)));
+
+          box.append(meta, cardRow);
+
+          if (h.outcome) {
+            const out = document.createElement('span');
+            out.className = `outcome-badge outcome-${h.outcome}`;
+            out.textContent = h.payoutLabel;
+            box.appendChild(out);
+          }
+
+          handsWrap.appendChild(box);
+        });
+      }
+
+      // Footer
+      const footer = document.createElement('div');
+      footer.className = 'seat-footer';
+      if (this.phase === 'betting' && !p.sittingOut) {
+        const selBtn = document.createElement('button');
+        selBtn.className = 'seat-select-btn';
+        selBtn.textContent = isBetSelected ? 'Betting Now' : 'Select Seat';
+        selBtn.addEventListener('click', () => {
+          this.activeBetSeatIdx = idx;
+          this.render();
+        });
+        footer.appendChild(selBtn);
+      }
+
+      seat.addEventListener('click', () => {
+        if (this.phase === 'betting' && !p.sittingOut) {
+          this.activeBetSeatIdx = idx;
+          this.render();
+        }
+      });
+
+      seat.append(header, handsWrap, footer);
+      this.dom.seatsContainer.appendChild(seat);
+    });
+  }
+
+  _renderDock() {
+    this.dom.dockBetting.classList.add('hidden');
+    this.dom.dockInsurance.classList.add('hidden');
+    this.dom.dockPlay.classList.add('hidden');
+    this.dom.dockSettle.classList.add('hidden');
+
+    if (this.phase === 'betting') {
+      this.dom.dockBetting.classList.remove('hidden');
+      const p = this.players[this.activeBetSeatIdx] || this.players[0];
+      this.dom.bettingPlayerName.textContent = p ? `${p.name} (Stack: ${formatMoney(p.stack)})` : '';
+      this.dom.btnBetDone.disabled = this._bettingPlayers().length === 0;
+    } else if (this.phase === 'insurance') {
+      this.dom.dockInsurance.classList.remove('hidden');
+      const p = this.players[this.insuranceIdx];
+      if (p) {
+        const cost = Math.floor(p.hands[0].bet / 2);
+        this.dom.insPlayerName.textContent = p.name;
+        this.dom.insCost.textContent = formatMoney(cost);
+      }
+    } else if (this.phase === 'player_turn') {
+      this.dom.dockPlay.classList.remove('hidden');
+      const { p, h } = this._getCurrentTurn();
+      if (p && h) {
+        const ev = evaluateHand(h.cards, h.isSplitHand);
+        this.dom.turnPlayerName.textContent = p.name;
+        this.dom.turnHandInfo.textContent = `Hand: ${ev.display} • Bet: ${formatMoney(h.bet)}`;
+        this.dom.btnHit.disabled = this.isBusy;
+        this.dom.btnStand.disabled = this.isBusy;
+        this.dom.btnDouble.disabled = this.isBusy || !canDouble(h, this.rules, p.stack);
+        this.dom.btnSplit.disabled = this.isBusy || !canSplit(h, p.hands, this.rules, p.stack);
+        this.dom.btnSurrender.disabled = this.isBusy || !canSurrender(h, p.hands, this.rules);
+      }
+    } else if (this.phase === 'settlement') {
+      this.dom.dockSettle.classList.remove('hidden');
+    }
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  new BlackjackApp();
+});

@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#072216" />
+  <title>Royal Felt — Multi-Player Blackjack Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="dual-perspective">
+  <div id="app" class="table-shell">
+    <!-- Subtle casino rail & felt backdrop -->
+    <div class="felt-rail" aria-hidden="true"></div>
+    <div class="felt-arc" aria-hidden="true">
+      <svg viewBox="0 0 600 180" preserveAspectRatio="none">
+        <path id="arc-top" d="M 30 20 Q 300 165 570 20" fill="none" stroke="rgba(212, 175, 55, 0.28)" stroke-width="2" />
+        <path id="arc-inner" d="M 65 18 Q 300 135 535 18" fill="none" stroke="rgba(212, 175, 55, 0.16)" stroke-width="1.2" stroke-dasharray="6 5" />
+        <text fill="rgba(212, 175, 55, 0.48)" font-family="Cinzel, serif" font-size="11" letter-spacing="2.5" text-anchor="middle">
+          <textPath href="#arc-top" startOffset="50%" id="felt-rule-text">BLACKJACK PAYS 3 TO 2 • DEALER STANDS ON ALL 17s</textPath>
+        </text>
+      </svg>
+    </div>
+
+    <!-- TOP: DEALER PERSPECTIVE ZONE (Rotated 180deg in dual-perspective mode) -->
+    <header id="dealer-zone" class="dealer-zone">
+      <div class="dealer-top-bar">
+        <div class="dealer-identity">
+          <span class="role-pill dealer-pill">DEALER</span>
+          <span id="dealer-mode-badge" class="mode-badge">MANUAL</span>
+        </div>
+
+        <div class="shoe-widget" id="shoe-widget" title="Shoe status">
+          <div class="shoe-visual">
+            <div class="shoe-cards" id="shoe-fill"></div>
+          </div>
+          <div class="shoe-meta">
+            <span id="shoe-cards-left">312</span><small>cards</small>
+            <span id="shoe-decks-label" class="shoe-decks">6D</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dealer-hand-area">
+        <div class="dealer-score-wrap">
+          <span class="zone-label">DEALER HAND</span>
+          <span id="dealer-score" class="score-badge empty">—</span>
+        </div>
+        <div id="dealer-cards" class="card-row dealer-cards"></div>
+        <div id="dealer-status" class="status-banner hidden"></div>
+      </div>
+
+      <!-- Dealer's own action bar (facing the dealer when rotated 180deg) -->
+      <div id="dealer-controls" class="dealer-controls">
+        <button id="btn-dealer-deal" class="btn btn-gold btn-sm hidden">Deal Hand</button>
+        <button id="btn-dealer-reveal" class="btn btn-gold btn-sm hidden">Reveal Hole Card</button>
+        <button id="btn-dealer-hit" class="btn btn-primary btn-sm hidden">Dealer Hit</button>
+        <button id="btn-dealer-stand" class="btn btn-secondary btn-sm hidden">Dealer Stand</button>
+        <button id="btn-dealer-next" class="btn btn-gold btn-sm hidden">New Round</button>
+        <span id="dealer-turn-hint" class="dealer-hint">Waiting for players to bet…</span>
+      </div>
+    </header>
+
+    <!-- CENTER: SHARED TABLE STRIP (Utility controls + Live phase + Count HUD) -->
+    <section class="center-strip" aria-label="Table controls">
+      <div class="center-left">
+        <button id="btn-toggle-perspective" class="icon-btn" title="Toggle Dual / Single Perspective">
+          <span class="icon">⇅</span>
+          <span class="btn-label" id="perspective-label">Dual View</span>
+        </button>
+        <button id="btn-players-modal" class="icon-btn" title="Manage Players & Stacks">
+          <span class="icon">👥</span>
+          <span class="btn-label" id="players-count-label">2 Seats</span>
+        </button>
+      </div>
+
+      <div class="center-phase">
+        <div id="phase-pill" class="phase-pill">PLACE BETS</div>
+        <div id="count-hud" class="count-hud hidden">
+          <span>RC: <strong id="rc-val">0</strong></span>
+          <span>TC: <strong id="tc-val">0.0</strong></span>
+        </div>
+      </div>
+
+      <div class="center-right">
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound">
+          <span class="icon" id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-rules-modal" class="icon-btn" title="Table Rules & Shoe Settings">
+          <span class="icon">⚙</span>
+          <span class="btn-label">Rules</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- BOTTOM: PLAYERS ZONE -->
+    <main id="players-zone" class="players-zone">
+      <div id="seats-container" class="seats-container">
+        <!-- Player seats rendered dynamically -->
+      </div>
+    </main>
+
+    <!-- BOTTOM DOCK: CONTEXTUAL PLAYER CONTROLS -->
+    <footer id="player-dock" class="player-dock">
+      <!-- Betting Controls -->
+      <div id="dock-betting" class="dock-panel">
+        <div class="dock-header">
+          <span id="betting-player-name" class="active-player-tag">Player 1</span>
+          <span class="dock-sub">Tap chips to bet • Tap stack to edit</span>
+        </div>
+        <div class="chip-rack" id="chip-rack">
+          <button class="chip chip-5" data-value="5">$5</button>
+          <button class="chip chip-25" data-value="25">$25</button>
+          <button class="chip chip-100" data-value="100">$100</button>
+          <button class="chip chip-500" data-value="500">$500</button>
+        </div>
+        <div class="dock-actions">
+          <button id="btn-bet-clear" class="btn btn-ghost btn-sm">Clear</button>
+          <button id="btn-bet-rebet" class="btn btn-ghost btn-sm">Rebet</button>
+          <button id="btn-bet-double" class="btn btn-ghost btn-sm">2×</button>
+          <button id="btn-bet-allin" class="btn btn-ghost btn-sm">Max</button>
+          <button id="btn-bet-done" class="btn btn-gold btn-md">Ready / Deal</button>
+        </div>
+      </div>
+
+      <!-- Insurance Controls -->
+      <div id="dock-insurance" class="dock-panel hidden">
+        <div class="dock-header">
+          <span id="ins-player-name" class="active-player-tag">Player 1</span>
+          <span class="dock-sub">Dealer shows an Ace — Insurance pays 2:1</span>
+        </div>
+        <div class="dock-actions">
+          <button id="btn-ins-no" class="btn btn-secondary btn-lg">No Insurance</button>
+          <button id="btn-ins-yes" class="btn btn-gold btn-lg">Buy Insurance (<span id="ins-cost">$0</span>)</button>
+        </div>
+      </div>
+
+      <!-- Player Action Controls -->
+      <div id="dock-play" class="dock-panel hidden">
+        <div class="dock-header">
+          <span id="turn-player-name" class="active-player-tag">Player 1</span>
+          <span id="turn-hand-info" class="dock-sub">Hand total: 0</span>
+        </div>
+        <div class="play-actions">
+          <button id="btn-hit" class="btn btn-primary btn-play">Hit</button>
+          <button id="btn-stand" class="btn btn-secondary btn-play">Stand</button>
+          <button id="btn-double" class="btn btn-gold btn-play">Double</button>
+          <button id="btn-split" class="btn btn-accent btn-play">Split</button>
+          <button id="btn-surrender" class="btn btn-ghost btn-play">Surrender</button>
+        </div>
+      </div>
+
+      <!-- Settlement / Next Round Controls -->
+      <div id="dock-settle" class="dock-panel hidden">
+        <div class="dock-header">
+          <span class="active-player-tag">Round Complete</span>
+          <span class="dock-sub">Tap any player's stack to customize chips</span>
+        </div>
+        <div class="dock-actions">
+          <button id="btn-next-round" class="btn btn-gold btn-lg">Next Round</button>
+          <button id="btn-rebet-deal" class="btn btn-primary btn-lg">Rebet &amp; Deal</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL: PLAYERS & STACKS -->
+  <div id="modal-players" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="players-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="players-modal-title">Table Seats &amp; Stacks</h2>
+        <button class="modal-close" data-close="modal-players" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint">Add up to 5 players. Customize names or adjust chip stacks anytime between hands.</p>
+        <div id="players-list" class="players-editor-list"></div>
+        <button id="btn-add-player" class="btn btn-gold btn-full">+ Add Player Seat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RULES & SHOE SETTINGS -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="rules-modal-title">Casino Rules &amp; Shoe</h2>
+        <button class="modal-close" data-close="modal-rules" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body rules-grid">
+        <div class="rule-row">
+          <label for="rule-decks">Decks in Shoe</label>
+          <select id="rule-decks">
+            <option value="1">1 Deck (Single)</option>
+            <option value="2">2 Decks (Double)</option>
+            <option value="4">4 Decks</option>
+            <option value="6" selected>6 Decks (Standard)</option>
+            <option value="8">8 Decks (Shoe)</option>
+          </select>
+        </div>
+
+        <div class="rule-row">
+          <label for="rule-penetration">Reshuffle Cut Card</label>
+          <select id="rule-penetration">
+            <option value="0.65">65% Dealt</option>
+            <option value="0.75" selected>75% Dealt</option>
+            <option value="0.85">85% Dealt</option>
+          </select>
+        </div>
+
+        <div class="rule-row">
+          <label for="rule-dealer-mode">Dealer Control</label>
+          <select id="rule-dealer-mode">
+            <option value="manual" selected>Manual (Dealer Plays 180° Side)</option>
+            <option value="auto">Auto (Casino Rules)</option>
+          </select>
+        </div>
+
+        <div class="rule-row">
+          <label for="rule-s17">Dealer Soft 17</label>
+          <select id="rule-s17">
+            <option value="S17" selected>Stand on All 17s (S17)</option>
+            <option value="H17">Hit on Soft 17 (H17)</option>
+          </select>
+        </div>
+
+        <div class="rule-row">
+          <label for="rule-bj-payout">Blackjack Payout</label>
+          <select id="rule-bj-payout">
+            <option value="1.5" selected>3 : 2 (Classic)</option>
+            <option value="1.2">6 : 5</option>
+          </select>
+        </div>
+
+        <div class="rule-row">
+          <label for="rule-double">Double Down</label>
+          <select id="rule-double">
+            <option value="any" selected>Any 2 Cards</option>
+            <option value="9-11">9, 10, or 11 Only</option>
+            <option value="10-11">10 or 11 Only</option>
+          </select>
+        </div>
+
+        <div class="rule-row toggle-row">
+          <label for="rule-das">Double After Split (DAS)</label>
+          <input type="checkbox" id="rule-das" checked />
+        </div>
+
+        <div class="rule-row toggle-row">
+          <label for="rule-surrender">Late Surrender</label>
+          <input type="checkbox" id="rule-surrender" checked />
+        </div>
+
+        <div class="rule-row toggle-row">
+          <label for="rule-insurance">Offer Insurance on Ace</label>
+          <input type="checkbox" id="rule-insurance" checked />
+        </div>
+
+        <div class="rule-row toggle-row">
+          <label for="rule-counting">Show Hi-Lo Count HUD</label>
+          <input type="checkbox" id="rule-counting" />
+        </div>
+
+        <div class="rule-actions">
+          <button id="btn-reshuffle" class="btn btn-secondary btn-full">Reshuffle Shoe Now</button>
+          <button id="btn-reset-all" class="btn btn-ghost btn-full">Reset Table to Defaults</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: QUICK STACK EDIT -->
+  <div id="modal-stack" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stack-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="stack-modal-title">Customize Stack</h2>
+        <button class="modal-close" data-close="modal-stack" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="stack-player-label" class="modal-hint">Player 1</p>
+        <div class="stack-input-wrap">
+          <span class="currency">$</span>
+          <input type="number" id="stack-input" min="0" max="1000000" step="5" />
+        </div>
+        <div class="quick-stack-btns">
+          <button class="btn btn-ghost btn-sm quick-add" data-add="100">+$100</button>
+          <button class="btn btn-ghost btn-sm quick-add" data-add="500">+$500</button>
+          <button class="btn btn-ghost btn-sm quick-add" data-add="1000">+$1,000</button>
+          <button class="btn btn-ghost btn-sm quick-set" data-set="1000">Set $1k</button>
+        </div>
+        <button id="btn-save-stack" class="btn btn-gold btn-full">Save Stack</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
