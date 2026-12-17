@@ -1,21 +1,35 @@
 :root {
-  --felt-center: #0f4c2f;
-  --felt-mid: #0a3620;
-  --felt-edge: #051c11;
-  --rail-wood: #2a1810;
+  --felt-center: #1c2024;
+  --felt-mid: #111417;
+  --felt-edge: #07080a;
+  --rail-color: #111113;
   --gold: #d4af37;
   --gold-bright: #f2d06b;
-  --gold-dim: rgba(212, 175, 55, 0.35);
+  --gold-dim: rgba(212, 175, 55, 0.38);
   --text-main: #f8faf9;
   --text-muted: rgba(235, 245, 240, 0.72);
   --card-w: 58px;
   --card-h: 84px;
   --radius-md: 14px;
   --radius-lg: 20px;
-  --shadow-card: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 6px 16px rgba(0, 0, 0, 0.55);
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: 'Cinzel', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
+}
+
+body.theme-emerald {
+  --felt-center: #0f4c2f;
+  --felt-mid: #0a3620;
+  --felt-edge: #051c11;
+  --rail-color: #23120b;
+}
+
+body.theme-navy {
+  --felt-center: #122d52;
+  --felt-mid: #0b1d36;
+  --felt-edge: #050d1a;
+  --rail-color: #14161a;
 }
 
 @media (min-width: 600px) {
@@ -57,42 +71,45 @@ html, body {
   max-width: 980px;
   margin: 0 auto;
   background:
-    radial-gradient(ellipse at 50% 45%, var(--felt-center) 0%, var(--felt-mid) 55%, var(--felt-edge) 100%);
-  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(0, 0, 0, 0.8);
+    radial-gradient(ellipse at 50% 42%, rgba(255, 215, 140, 0.06) 0%, transparent 52%),
+    radial-gradient(ellipse at 50% 45%, var(--felt-center) 0%, var(--felt-mid) 58%, var(--felt-edge) 100%);
+  box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.78), 0 0 40px rgba(0, 0, 0, 0.85);
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) 0;
   overflow: hidden;
 }
 
-/* Subtle felt weave texture */
+/* Luxury diamond-monogram felt weave */
 .table-shell::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.06;
+  opacity: 0.07;
   background-image:
-    repeating-linear-gradient(45deg, #fff 0, #fff 1px, transparent 1px, transparent 3px),
-    repeating-linear-gradient(-45deg, #000 0, #000 1px, transparent 1px, transparent 3px);
+    radial-gradient(circle at 50% 50%, rgba(212, 175, 55, 0.4) 1px, transparent 1px),
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.5) 0, rgba(255,255,255,0.5) 1px, transparent 1px, transparent 14px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,0.5) 0, rgba(255,255,255,0.5) 1px, transparent 1px, transparent 14px);
+  background-size: 14px 14px, auto, auto;
 }
 
 .felt-rail {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  border: 8px solid #23120b;
+  border: 9px solid var(--rail-color);
   box-shadow:
-    inset 0 0 0 2px rgba(212, 175, 55, 0.35),
-    inset 0 0 22px rgba(0, 0, 0, 0.75);
+    inset 0 0 0 1.5px rgba(212, 175, 55, 0.32),
+    inset 0 0 26px rgba(0, 0, 0, 0.85);
   z-index: 20;
 }
 
 .felt-arc {
   position: absolute;
-  top: 22%;
+  top: 25%;
   left: 50%;
   transform: translateX(-50%);
   width: 96%;
-  max-width: 680px;
+  max-width: 660px;
   pointer-events: none;
   z-index: 1;
 }
@@ -112,18 +129,15 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 10px 14px 8px;
-  background: linear-gradient(180deg, rgba(4, 20, 12, 0.78) 0%, rgba(7, 34, 22, 0.25) 100%);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+  padding: 10px 14px 6px;
+  background: transparent;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  min-height: 27dvh;
+  min-height: 25dvh;
 }
 
 body.dual-perspective .dealer-zone {
   transform: rotate(180deg);
-  background: linear-gradient(0deg, rgba(4, 20, 12, 0.82) 0%, rgba(7, 34, 22, 0.25) 100%);
-  border-bottom: none;
-  border-top: 1px solid rgba(212, 175, 55, 0.22);
+  background: transparent;
 }
 
 .dealer-top-bar {
@@ -500,7 +514,7 @@ body.dual-perspective .dealer-zone {
 }
 
 /* ================================
-   CENTER STRIP
+   MINIMAL FLOATING TABLE CONTROLS
    ================================ */
 .center-strip {
   position: relative;
@@ -508,33 +522,33 @@ body.dual-perspective .dealer-zone {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
-  background: rgba(4, 18, 11, 0.72);
-  border-top: 1px solid rgba(212, 175, 55, 0.18);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.18);
-  backdrop-filter: blur(6px);
+  padding: 2px 12px;
+  background: transparent;
+  pointer-events: none;
   gap: 6px;
 }
 
 .center-left, .center-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  pointer-events: auto;
 }
 
 .icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(212, 175, 55, 0.26);
   color: var(--text-main);
-  border-radius: 10px;
-  padding: 6px 9px;
-  font-size: 0.74rem;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
-  min-height: 34px;
+  min-height: 28px;
+  backdrop-filter: blur(4px);
   transition: background 0.15s, transform 0.1s;
 }
 

@@ -10,7 +10,8 @@ export const DEFAULT_RULES = {
   insurance: true,
   showCount: false,
   dualPerspective: true,
-  sound: true
+  sound: true,
+  theme: 'obsidian'     // 'obsidian' | 'emerald' | 'navy'
 };
 
 /**

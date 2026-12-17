@@ -103,7 +103,10 @@ class BlackjackApp {
   _cacheDom() {
     this.dom = {
       body: document.body,
-      feltRuleText: document.getElementById('felt-rule-text'),
+      feltBjPayout: document.getElementById('felt-bj-payout'),
+      feltDealerRule: document.getElementById('felt-dealer-rule'),
+      feltExtraRules: document.getElementById('felt-extra-rules'),
+      feltInsuranceBand: document.getElementById('felt-insurance-band'),
       dealerModeBadge: document.getElementById('dealer-mode-badge'),
       discardRack: document.getElementById('discard-rack'),
       discardFill: document.getElementById('discard-fill'),
@@ -179,6 +182,7 @@ class BlackjackApp {
       btnAddPlayer: document.getElementById('btn-add-player'),
 
       modalRules: document.getElementById('modal-rules'),
+      ruleTheme: document.getElementById('rule-theme'),
       ruleDecks: document.getElementById('rule-decks'),
       rulePenetration: document.getElementById('rule-penetration'),
       ruleDealerMode: document.getElementById('rule-dealer-mode'),
@@ -384,6 +388,7 @@ class BlackjackApp {
       });
     };
 
+    bindRule(this.dom.ruleTheme, 'theme');
     bindRule(this.dom.ruleDecks, 'decks', Number);
     bindRule(this.dom.rulePenetration, 'penetration', Number);
     bindRule(this.dom.ruleDealerMode, 'dealerMode');
@@ -424,6 +429,7 @@ class BlackjackApp {
   }
 
   _syncRulesUI() {
+    this.dom.ruleTheme.value = this.rules.theme || 'obsidian';
     this.dom.ruleDecks.value = String(this.rules.decks);
     this.dom.rulePenetration.value = String(this.rules.penetration);
     this.dom.ruleDealerMode.value = this.rules.dealerMode;
@@ -1268,15 +1274,29 @@ class BlackjackApp {
   }
 
   render() {
-    // Perspective & Dealer Mode
+    // Perspective, Theme & Dealer Mode
     this.dom.body.classList.toggle('dual-perspective', this.rules.dualPerspective);
-    this.dom.perspectiveLabel.textContent = this.rules.dualPerspective ? 'Dual View' : 'Single View';
-    this.dom.playersCountLabel.textContent = `${this.players.length} Seat${this.players.length > 1 ? 's' : ''}`;
+    this.dom.body.classList.remove('theme-obsidian', 'theme-emerald', 'theme-navy');
+    this.dom.body.classList.add(`theme-${this.rules.theme || 'obsidian'}`);
+    this.dom.perspectiveLabel.textContent = this.rules.dualPerspective ? 'Dual' : 'Single';
+    this.dom.playersCountLabel.textContent = `${this.players.length}`;
 
-    // Felt rule text
-    const bjLabel = this.rules.bjPayout === 1.5 ? '3 TO 2' : '6 TO 5';
-    const s17Label = this.rules.soft17 === 'S17' ? 'DEALER STANDS ON ALL 17s' : 'DEALER HITS SOFT 17';
-    this.dom.feltRuleText.textContent = `BLACKJACK PAYS ${bjLabel} • ${s17Label}`;
+    // Dynamic Felt Inscriptions (adapt automatically to table rules)
+    this.dom.feltBjPayout.textContent = this.rules.bjPayout === 1.5 ? 'PAYS 3 TO 2' : 'PAYS 6 TO 5';
+    this.dom.feltDealerRule.textContent =
+      this.rules.soft17 === 'S17'
+        ? 'Dealer must draw on 16 and stand on 17'
+        : 'Dealer must draw on 16 and hit soft 17';
+
+    const extras = [];
+    if (this.rules.doubleRule === 'any') extras.push('DOUBLE ANY 2');
+    else if (this.rules.doubleRule === '9-11') extras.push('DOUBLE 9–11');
+    else extras.push('DOUBLE 10–11');
+    if (this.rules.das) extras.push('DAS');
+    if (this.rules.surrender) extras.push('LATE SURRENDER');
+    this.dom.feltExtraRules.textContent = extras.join('  •  ');
+    this.dom.feltInsuranceBand.classList.toggle('hidden', !this.rules.insurance);
+
     this.dom.dealerModeBadge.textContent = this.rules.dealerMode.toUpperCase();
 
     // 3D Shoe widget, Weighted Wedge, Cut Card & 3D Discard rack
