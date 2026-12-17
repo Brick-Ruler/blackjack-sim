@@ -27,6 +27,7 @@ export class Shoe {
     this.penetration = penetration;
     this.cards = [];
     this.runningCount = 0;
+    this._uidCounter = 1;
     this.shuffle();
   }
 
@@ -92,7 +93,7 @@ export class Shoe {
     if (this.cards.length === 0) {
       this.shuffle();
     }
-    const card = { ...this.cards.pop(), faceDown };
+    const card = { ...this.cards.pop(), faceDown, uid: `c_${this._uidCounter++}` };
     if (!faceDown) {
       this.runningCount += card.hiLo;
     }

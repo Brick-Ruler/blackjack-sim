@@ -50,6 +50,7 @@ class BlackjackApp {
     this.insuranceIdx = 0;
     this.editingStackPlayerId = null;
     this.isBusy = false;
+    this.seenCardUids = new Set();
 
     this._loadState();
     this._cacheDom();
@@ -103,6 +104,8 @@ class BlackjackApp {
       body: document.body,
       feltRuleText: document.getElementById('felt-rule-text'),
       dealerModeBadge: document.getElementById('dealer-mode-badge'),
+      shoeWidget: document.getElementById('shoe-widget'),
+      shoeMouth: document.getElementById('shoe-mouth'),
       shoeFill: document.getElementById('shoe-fill'),
       shoeCardsLeft: document.getElementById('shoe-cards-left'),
       shoeDecksLabel: document.getElementById('shoe-decks-label'),
@@ -461,6 +464,7 @@ class BlackjackApp {
     this.phase = 'dealing';
     this.dealerCards = [];
     this.dealerHoleRevealed = false;
+    this.seenCardUids.clear();
 
     for (const p of this.players) {
       p.insuranceBet = 0;
@@ -624,14 +628,16 @@ class BlackjackApp {
 
   async playerHit() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
-    const { h } = this._getCurrentTurn();
+    const { p, h } = this._getCurrentTurn();
     if (!h) return;
 
     this.isBusy = true;
+    if (p) this._playHandSignal(p.id, 'hit');
+    await sleep(160);
     h.cards.push(this.shoe.draw(false));
     sound.playCard();
     this.render();
-    await sleep(260);
+    await sleep(280);
 
     const ev = evaluateHand(h.cards, h.isSplitHand);
     if (ev.isBust) {
@@ -653,10 +659,14 @@ class BlackjackApp {
     }
   }
 
-  playerStand() {
+  async playerStand() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
-    const { h } = this._getCurrentTurn();
+    const { p, h } = this._getCurrentTurn();
     if (!h) return;
+    this.isBusy = true;
+    if (p) this._playHandSignal(p.id, 'stand');
+    await sleep(220);
+    this.isBusy = false;
     h.isStood = true;
     this._advanceTurn();
   }
@@ -667,6 +677,8 @@ class BlackjackApp {
     if (!canDouble(h, this.rules, p.stack)) return;
 
     this.isBusy = true;
+    this._playHandSignal(p.id, 'double');
+    await sleep(180);
     p.stack -= h.bet;
     h.bet *= 2;
     h.isDoubled = true;
@@ -674,8 +686,7 @@ class BlackjackApp {
     h.cards.push(this.shoe.draw(false));
     sound.playCard();
     this.render();
-    await sleep(300);
-    this.isBusy = false;
+    await sleep(320);
 
     const ev = evaluateHand(h.cards, h.isSplitHand);
     if (ev.isBust) {
@@ -697,6 +708,8 @@ class BlackjackApp {
     if (!canSplit(h, p.hands, this.rules, p.stack)) return;
 
     this.isBusy = true;
+    this._playHandSignal(p.id, 'split');
+    await sleep(180);
     p.stack -= h.bet;
     sound.playChip();
 
@@ -737,11 +750,15 @@ class BlackjackApp {
     this._advanceTurn();
   }
 
-  playerSurrender() {
+  async playerSurrender() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
     const { p, h } = this._getCurrentTurn();
     if (!canSurrender(h, p.hands, this.rules)) return;
 
+    this.isBusy = true;
+    this._playHandSignal(p.id, 'surrender');
+    await sleep(200);
+    this.isBusy = false;
     h.isSurrendered = true;
     p.stack += h.bet * 0.5;
     this._advanceTurn();
@@ -1024,9 +1041,99 @@ class BlackjackApp {
     this.dom.btnAddPlayer.disabled = !canEditSeats || this.players.length >= 5;
   }
 
+  _playHandSignal(playerId, action) {
+    const seat = this.dom.seatsContainer.querySelector(`[data-player-id="${playerId}"]`);
+    if (!seat) return;
+    const target = seat.querySelector('.hand-box.active-hand') || seat.querySelector('.hand-box') || seat;
+    const rect = target.getBoundingClientRect();
+
+    const signals = {
+      hit: { icon: '👆', label: 'Hit', ripple: true },
+      stand: { icon: '✋', label: 'Stand', ripple: false },
+      double: { icon: '☝️', label: 'Double', ripple: false },
+      split: { icon: '✌️', label: 'Split', ripple: false },
+      surrender: { icon: '🏳️', label: 'Surrender', ripple: false }
+    };
+
+    const cfg = signals[action];
+    if (!cfg) return;
+
+    const overlay = document.createElement('div');
+    overlay.className = `hand-signal-overlay signal-${action}`;
+    overlay.style.left = `${rect.left + rect.width / 2}px`;
+    overlay.style.top = `${rect.top + rect.height / 2}px`;
+
+    if (cfg.ripple) {
+      const ripple = document.createElement('div');
+      ripple.className = 'tap-ripple';
+      overlay.appendChild(ripple);
+    }
+
+    const iconEl = document.createElement('div');
+    iconEl.className = 'hand-signal-icon';
+    iconEl.textContent = cfg.icon;
+
+    const labelEl = document.createElement('div');
+    labelEl.className = 'hand-signal-label';
+    labelEl.textContent = cfg.label;
+
+    overlay.append(iconEl, labelEl);
+    document.body.appendChild(overlay);
+
+    setTimeout(() => {
+      overlay.remove();
+    }, 600);
+  }
+
+  _animateNewCardsFromShoe() {
+    const newCards = document.querySelectorAll('.card-slot[data-animate-from-shoe="1"]');
+    if (newCards.length === 0) return;
+
+    const sourceEl = this.dom.shoeMouth || this.dom.shoeWidget;
+    if (!sourceEl) return;
+    const shoeRect = sourceEl.getBoundingClientRect();
+    const shoeX = shoeRect.left + shoeRect.width / 2;
+    const shoeY = shoeRect.top + shoeRect.height / 2;
+
+    if (this.dom.shoeWidget) {
+      this.dom.shoeWidget.classList.add('dealing');
+      setTimeout(() => this.dom.shoeWidget.classList.remove('dealing'), 200);
+    }
+
+    newCards.forEach((el) => {
+      el.removeAttribute('data-animate-from-shoe');
+      const rect = el.getBoundingClientRect();
+      const dx = shoeX - (rect.left + rect.width / 2);
+      const dy = shoeY - (rect.top + rect.height / 2);
+
+      if (typeof el.animate === 'function') {
+        el.animate(
+          [
+            {
+              opacity: 0.25,
+              transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.45) rotate(-18deg)`
+            },
+            {
+              opacity: 1,
+              transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)'
+            }
+          ],
+          {
+            duration: 360,
+            easing: 'cubic-bezier(0.2, 0.85, 0.3, 1)'
+          }
+        );
+      }
+    });
+  }
+
   _createCardEl(card) {
     const slot = document.createElement('div');
     slot.className = `card-slot${card.faceDown ? ' face-down' : ''}`;
+    if (card.uid && !this.seenCardUids.has(card.uid)) {
+      slot.dataset.animateFromShoe = '1';
+      this.seenCardUids.add(card.uid);
+    }
 
     const inner = document.createElement('div');
     inner.className = 'card-inner';
@@ -1140,6 +1247,9 @@ class BlackjackApp {
 
     // Render bottom dock
     this._renderDock();
+
+    // Animate any newly dealt cards from the 3D shoe
+    this._animateNewCardsFromShoe();
   }
 
   _renderSeats() {
