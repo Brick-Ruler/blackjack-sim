@@ -30,10 +30,12 @@
     <!-- TOP: DEALER PERSPECTIVE ZONE (Rotated 180deg in dual-perspective mode) -->
     <header id="dealer-zone" class="dealer-zone">
       <div class="dealer-top-bar">
-        <!-- LEFT: DISCARD RACK -->
-        <div class="discard-rack" id="discard-rack" title="Discard Tray">
-          <div class="discard-well">
-            <div class="discard-stack" id="discard-fill"></div>
+        <!-- LEFT: 3D DISCARD RACK -->
+        <div class="discard-rack-3d" id="discard-rack" title="Discard Tray">
+          <div class="rack-3d-box">
+            <div class="rack-3d-back"></div>
+            <div class="rack-3d-stack" id="discard-fill"></div>
+            <div class="rack-3d-front"></div>
           </div>
           <div class="rack-meta">
             <span id="discard-count">0</span><small>used</small>
@@ -41,15 +43,20 @@
         </div>
 
         <div class="dealer-identity">
-          <span class="role-pill dealer-pill">DEALER</span>
-          <span id="dealer-mode-badge" class="mode-badge">MANUAL</span>
+          <button id="btn-toggle-dealer-mode" class="dealer-pill-btn" title="Tap to switch Manual / Auto Dealer">
+            <span class="role-pill dealer-pill">DEALER</span>
+            <span id="dealer-mode-badge" class="mode-badge">MANUAL</span>
+          </button>
         </div>
 
-        <!-- RIGHT: DEALING SHOE -->
-        <div class="casino-shoe" id="shoe-widget" title="Dealing Shoe">
-          <div class="shoe-body">
-            <div class="shoe-stack" id="shoe-fill"></div>
-            <div class="shoe-mouth" id="shoe-mouth">
+        <!-- RIGHT: 3D DEALING SHOE WITH CUT CARD -->
+        <div class="shoe-3d-wrap" id="shoe-widget" title="Dealing Shoe">
+          <div class="shoe-3d-box">
+            <div class="shoe-3d-track">
+              <div class="shoe-3d-stack" id="shoe-fill"></div>
+              <div class="shoe-cut-card" id="shoe-cut-card" title="Cut Card"></div>
+            </div>
+            <div class="shoe-3d-mouth" id="shoe-mouth">
               <div class="shoe-peek-card"></div>
             </div>
           </div>
@@ -80,20 +87,12 @@
       </div>
     </header>
 
-    <!-- CENTER: SHARED TABLE STRIP (Utility controls + Live phase + Count HUD) -->
+    <!-- CENTER: CLEAN TABLE STRIP -->
     <section class="center-strip" aria-label="Table controls">
       <div class="center-left">
         <button id="btn-toggle-perspective" class="icon-btn" title="Toggle Dual / Single Perspective">
           <span class="icon">⇅</span>
           <span class="btn-label" id="perspective-label">Dual View</span>
-        </button>
-        <button id="btn-toggle-dealer-mode" class="icon-btn" title="Switch Manual / Auto Dealer">
-          <span class="icon">🎩</span>
-          <span class="btn-label" id="dealer-mode-label">Manual</span>
-        </button>
-        <button id="btn-players-modal" class="icon-btn" title="Manage Players & Stacks">
-          <span class="icon">👥</span>
-          <span class="btn-label" id="players-count-label">2 Seats</span>
         </button>
       </div>
 
@@ -106,10 +105,11 @@
       </div>
 
       <div class="center-right">
-        <button id="btn-sound" class="icon-btn" title="Toggle Sound">
-          <span class="icon" id="sound-icon">🔊</span>
+        <button id="btn-players-modal" class="icon-btn" title="Manage Players & Stacks">
+          <span class="icon">👥</span>
+          <span class="btn-label" id="players-count-label">2 Seats</span>
         </button>
-        <button id="btn-rules-modal" class="icon-btn" title="Table Rules & Shoe Settings">
+        <button id="btn-rules-modal" class="icon-btn" title="Table Rules & Settings">
           <span class="icon">⚙</span>
           <span class="btn-label">Rules</span>
         </button>
@@ -286,6 +286,11 @@
         <div class="rule-row toggle-row">
           <label for="rule-counting">Show Hi-Lo Count HUD</label>
           <input type="checkbox" id="rule-counting" />
+        </div>
+
+        <div class="rule-row toggle-row">
+          <label for="rule-sound">Sound Effects</label>
+          <input type="checkbox" id="rule-sound" checked />
         </div>
 
         <div class="rule-actions">

@@ -161,32 +161,50 @@ body.dual-perspective .dealer-zone {
   color: var(--text-muted);
 }
 
-/* Left-Side Discard Rack */
-.discard-rack {
+.dealer-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.dealer-pill-btn:active {
+  transform: scale(0.95);
+}
+
+/* ================================
+   3D DISCARD RACK (LEFT)
+   ================================ */
+.discard-rack-3d {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(0, 0, 0, 0.42);
+  gap: 7px;
+  background: rgba(0, 0, 0, 0.36);
   border: 1px solid rgba(212, 175, 55, 0.3);
   border-radius: 10px;
-  padding: 4px 8px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  padding: 5px 8px;
 }
 
-.discard-well {
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid rgba(255, 255, 255, 0.28);
-  border-bottom: 2px solid var(--gold);
+.rack-3d-box {
+  position: relative;
+  width: 30px;
+  height: 32px;
+  transform: perspective(240px) rotateX(22deg) rotateY(16deg);
+  transform-style: preserve-3d;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-bottom: 2.5px solid var(--gold);
   border-radius: 3px;
-  background: rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.45));
   display: flex;
   align-items: flex-end;
-  padding: 1px;
-  overflow: hidden;
+  padding: 2px;
+  box-shadow: -3px 4px 10px rgba(0, 0, 0, 0.55);
 }
 
-.discard-stack {
+.rack-3d-stack {
   width: 100%;
   height: 0%;
   background: repeating-linear-gradient(
@@ -196,8 +214,10 @@ body.dual-perspective .dealer-zone {
     #94a3b8 2px,
     #94a3b8 3px
   );
+  border-top: 2px solid #7f1d1d;
   border-radius: 1px;
-  transition: height 0.35s ease;
+  transition: height 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.4);
 }
 
 .rack-meta {
@@ -210,37 +230,50 @@ body.dual-perspective .dealer-zone {
 
 .rack-meta small {
   color: var(--text-muted);
-  font-size: 0.6rem;
+  font-size: 0.58rem;
 }
 
-/* 3D Casino Dealing Shoe */
-.casino-shoe {
+/* ================================
+   3D DEALING SHOE WITH CUT CARD (RIGHT)
+   ================================ */
+.shoe-3d-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(0, 0, 0, 0.38);
   border: 1px solid rgba(212, 175, 55, 0.35);
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 5px 9px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
-.shoe-body {
+.shoe-3d-box {
   position: relative;
-  width: 44px;
-  height: 24px;
-  background: linear-gradient(135deg, rgba(25, 25, 28, 0.92), rgba(55, 58, 64, 0.75));
-  border: 1.5px solid rgba(212, 175, 55, 0.55);
-  border-radius: 4px 8px 4px 4px;
-  transform: perspective(120px) rotateY(-12deg);
-  overflow: visible;
+  width: 54px;
+  height: 28px;
+  background: linear-gradient(135deg, rgba(20, 22, 26, 0.94), rgba(55, 60, 68, 0.78));
+  border: 1.5px solid rgba(212, 175, 55, 0.6);
+  border-radius: 4px 10px 4px 4px;
+  transform: perspective(220px) rotateX(20deg) rotateY(-18deg);
   display: flex;
   align-items: center;
-  padding: 2px;
-  box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.12), 2px 3px 6px rgba(0, 0, 0, 0.6);
+  padding: 3px;
+  box-shadow:
+    inset 0 0 8px rgba(255, 255, 255, 0.12),
+    4px 5px 10px rgba(0, 0, 0, 0.65);
 }
 
-.shoe-stack {
+.shoe-3d-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+}
+
+.shoe-3d-stack {
   height: 100%;
   width: 100%;
   background: repeating-linear-gradient(
@@ -250,37 +283,53 @@ body.dual-perspective .dealer-zone {
     #cbd5e1 2px,
     #cbd5e1 3px
   );
-  border-radius: 2px;
-  transition: width 0.35s ease;
-  box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.35);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.shoe-mouth {
+/* Visible Blank Cut Card inside the Shoe */
+.shoe-cut-card {
   position: absolute;
-  left: -5px;
-  top: 3px;
-  bottom: 3px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #ef4444;
+  box-shadow: 0 0 5px rgba(239, 68, 68, 0.9);
+  left: 25%;
+  z-index: 3;
+  transition: left 0.3s ease;
+}
+
+.shoe-3d-wrap.cut-reached .shoe-cut-card {
+  background: #fbbf24;
+  box-shadow: 0 0 8px #fbbf24;
+}
+
+.shoe-3d-mouth {
+  position: absolute;
+  left: -6px;
+  top: 4px;
+  bottom: 4px;
   width: 8px;
-  background: #111;
-  border-left: 1.5px solid var(--gold);
+  background: #0f172a;
+  border-left: 2px solid var(--gold);
   border-radius: 2px 0 0 2px;
   display: flex;
   align-items: center;
 }
 
 .shoe-peek-card {
-  width: 10px;
-  height: 14px;
-  margin-left: -4px;
+  width: 11px;
+  height: 16px;
+  margin-left: -5px;
   background: linear-gradient(135deg, #7f1d1d, #991b1b);
   border: 1px solid #f8fafc;
   border-radius: 2px;
-  box-shadow: -2px 1px 4px rgba(0, 0, 0, 0.5);
+  box-shadow: -2px 2px 4px rgba(0, 0, 0, 0.55);
   transition: transform 0.16s ease;
 }
 
-.casino-shoe.dealing .shoe-peek-card {
-  transform: translateX(-6px) scale(1.06);
+.shoe-3d-wrap.dealing .shoe-peek-card {
+  transform: translateX(-7px) scale(1.06);
 }
 
 .shoe-meta {
@@ -468,25 +517,6 @@ body.dual-perspective .dealer-zone {
   border-radius: var(--radius-md);
   padding: 6px 8px;
   transition: transform 0.25s, opacity 0.25s;
-}
-
-/* Painted gold felt arc / card placement marker directly on the table */
-.seat-card::before {
-  content: "";
-  position: absolute;
-  inset: 24px 10px 26px 10px;
-  border: 1.5px solid rgba(212, 175, 55, 0.28);
-  border-radius: 50% / 22%;
-  pointer-events: none;
-  box-shadow: inset 0 0 18px rgba(212, 175, 55, 0.05);
-  transition: border-color 0.25s, box-shadow 0.25s;
-}
-
-.seat-card.active-turn::before {
-  border-color: rgba(242, 208, 107, 0.78);
-  box-shadow:
-    0 0 18px rgba(212, 175, 55, 0.25),
-    inset 0 0 14px rgba(212, 175, 55, 0.14);
 }
 
 .seat-card.sitting-out {

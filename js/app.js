@@ -111,6 +111,7 @@ class BlackjackApp {
       shoeWidget: document.getElementById('shoe-widget'),
       shoeMouth: document.getElementById('shoe-mouth'),
       shoeFill: document.getElementById('shoe-fill'),
+      shoeCutCard: document.getElementById('shoe-cut-card'),
       shoeCardsLeft: document.getElementById('shoe-cards-left'),
       shoeDecksLabel: document.getElementById('shoe-decks-label'),
       shuffleOverlay: document.getElementById('shuffle-overlay'),
@@ -129,15 +130,12 @@ class BlackjackApp {
       btnPerspective: document.getElementById('btn-toggle-perspective'),
       perspectiveLabel: document.getElementById('perspective-label'),
       btnDealerMode: document.getElementById('btn-toggle-dealer-mode'),
-      dealerModeLabel: document.getElementById('dealer-mode-label'),
       btnPlayersModal: document.getElementById('btn-players-modal'),
       playersCountLabel: document.getElementById('players-count-label'),
       phasePill: document.getElementById('phase-pill'),
       countHud: document.getElementById('count-hud'),
       rcVal: document.getElementById('rc-val'),
       tcVal: document.getElementById('tc-val'),
-      btnSound: document.getElementById('btn-sound'),
-      soundIcon: document.getElementById('sound-icon'),
       btnRulesModal: document.getElementById('btn-rules-modal'),
 
       seatsContainer: document.getElementById('seats-container'),
@@ -190,6 +188,7 @@ class BlackjackApp {
       ruleSurrender: document.getElementById('rule-surrender'),
       ruleInsurance: document.getElementById('rule-insurance'),
       ruleCounting: document.getElementById('rule-counting'),
+      ruleSound: document.getElementById('rule-sound'),
       btnReshuffle: document.getElementById('btn-reshuffle'),
       btnResetAll: document.getElementById('btn-reset-all'),
 
@@ -232,14 +231,6 @@ class BlackjackApp {
 
     this.dom.btnCloseTip.addEventListener('click', () => {
       this.dom.tipToast.classList.add('hidden');
-    });
-
-    // Sound toggle
-    this.dom.btnSound.addEventListener('click', () => {
-      this.rules.sound = !this.rules.sound;
-      sound.enabled = this.rules.sound;
-      this._saveState();
-      this.render();
     });
 
     // Modal open/close
@@ -402,6 +393,11 @@ class BlackjackApp {
     bindRule(this.dom.ruleSurrender, 'surrender');
     bindRule(this.dom.ruleInsurance, 'insurance');
     bindRule(this.dom.ruleCounting, 'showCount');
+    this.dom.ruleSound.addEventListener('change', () => {
+      this.rules.sound = this.dom.ruleSound.checked;
+      sound.enabled = this.rules.sound;
+      this._saveState();
+    });
 
     this.dom.btnReshuffle.addEventListener('click', async () => {
       this.dom.modalRules.classList.add('hidden');
@@ -437,6 +433,7 @@ class BlackjackApp {
     this.dom.ruleSurrender.checked = this.rules.surrender;
     this.dom.ruleInsurance.checked = this.rules.insurance;
     this.dom.ruleCounting.checked = this.rules.showCount;
+    this.dom.ruleSound.checked = this.rules.sound;
     sound.enabled = this.rules.sound;
   }
 
@@ -1028,6 +1025,10 @@ class BlackjackApp {
     this.dom.dealerStatus.classList.add('hidden');
     this.phase = 'betting';
 
+    if (this.shoe.needsReshuffle()) {
+      await this._runShuffleAnimation();
+    }
+
     for (const p of this.players) {
       p.hands = [];
       p.insuranceBet = 0;
@@ -1266,11 +1267,9 @@ class BlackjackApp {
   }
 
   render() {
-    // Perspective & Sound & Dealer Mode
+    // Perspective & Dealer Mode
     this.dom.body.classList.toggle('dual-perspective', this.rules.dualPerspective);
     this.dom.perspectiveLabel.textContent = this.rules.dualPerspective ? 'Dual View' : 'Single View';
-    this.dom.dealerModeLabel.textContent = this.rules.dealerMode === 'manual' ? 'Manual' : 'Auto';
-    this.dom.soundIcon.textContent = this.rules.sound ? '🔊' : '🔇';
     this.dom.playersCountLabel.textContent = `${this.players.length} Seat${this.players.length > 1 ? 's' : ''}`;
 
     // Felt rule text
@@ -1279,11 +1278,17 @@ class BlackjackApp {
     this.dom.feltRuleText.textContent = `BLACKJACK PAYS ${bjLabel} • ${s17Label}`;
     this.dom.dealerModeBadge.textContent = this.rules.dealerMode.toUpperCase();
 
-    // Shoe widget & Discard rack
+    // 3D Shoe widget, Cut Card & 3D Discard rack
     const pct = Math.max(0, Math.min(100, (this.shoe.remaining / this.shoe.totalCards) * 100));
     this.dom.shoeFill.style.width = `${pct}%`;
     this.dom.shoeCardsLeft.textContent = this.shoe.remaining;
     this.dom.shoeDecksLabel.textContent = `${this.shoe.decks}D`;
+    if (this.dom.shoeCutCard) {
+      this.dom.shoeCutCard.style.left = `${(1 - this.rules.penetration) * 100}%`;
+    }
+    if (this.dom.shoeWidget) {
+      this.dom.shoeWidget.classList.toggle('cut-reached', this.shoe.needsReshuffle());
+    }
 
     const discardPct = Math.max(0, Math.min(100, (this.shoe.discardCount / this.shoe.totalCards) * 100));
     this.dom.discardFill.style.height = `${discardPct}%`;
