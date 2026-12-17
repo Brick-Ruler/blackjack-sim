@@ -22,9 +22,36 @@
         <p>Private Blackjack Table Simulator</p>
       </div>
 
-      <div id="lobby-resume-wrap" class="lobby-resume-wrap hidden">
-        <button id="btn-resume-table" class="btn btn-primary btn-full">Resume Active Table</button>
+      <div class="lobby-mode-tabs" role="tablist">
+        <button id="tab-mode-local" class="mode-tab active" data-mode="local">Pass &amp; Play</button>
+        <button id="tab-mode-host" class="mode-tab" data-mode="host">Host Online</button>
+        <button id="tab-mode-join" class="mode-tab" data-mode="join">Join Room</button>
       </div>
+
+      <div id="lobby-server-wrap" class="lobby-section hidden">
+        <div class="lobby-sec-head">
+          <h2>Room Server</h2>
+          <span class="lobby-lock-note">WebSocket URL</span>
+        </div>
+        <input id="lobby-server-url" type="text" class="lobby-text-input" placeholder="wss://your-server.onrender.com" />
+        <p id="lobby-net-error" class="net-error hidden"></p>
+      </div>
+
+      <div id="lobby-join-panel" class="lobby-section hidden">
+        <div class="lobby-sec-head">
+          <h2>Join Existing Table</h2>
+        </div>
+        <div class="join-room-form">
+          <input id="join-room-code" type="text" maxlength="6" placeholder="4-Digit Room Code (e.g. 4829)" class="lobby-text-input" />
+          <input id="join-player-name" type="text" maxlength="16" placeholder="Your Name" class="lobby-text-input" />
+        </div>
+        <button id="btn-join-room" class="btn btn-gold btn-full lobby-start-btn">Join Online Table</button>
+      </div>
+
+      <div id="lobby-setup-panels">
+        <div id="lobby-resume-wrap" class="lobby-resume-wrap hidden">
+          <button id="btn-resume-table" class="btn btn-primary btn-full">Resume Active Table</button>
+        </div>
 
       <div class="lobby-section">
         <div class="lobby-sec-head">
@@ -111,6 +138,7 @@
       </div>
 
       <button id="btn-start-table" class="btn btn-gold btn-full lobby-start-btn">Open Table &amp; Start Game</button>
+      </div>
     </div>
   </section>
 
@@ -222,6 +250,10 @@
             <span class="btn-label" id="perspective-label">Dual</span>
           </button>
           <div id="phase-pill" class="phase-pill">PLACE BETS</div>
+          <button id="btn-room-badge" class="room-badge-btn hidden" title="Copy Invite Link">
+            <span id="room-code-text">ROOM #0000</span>
+            <span class="copy-hint">📋</span>
+          </button>
         </div>
 
         <div id="count-hud" class="count-hud hidden">

@@ -10,6 +10,7 @@ import {
 } from './rules.js';
 import { sound } from './sound.js';
 import { getHandSignalSVG, flyChip, spawnGoldBurst, buildChipStackEl, sweepCardsToDiscard } from './fx.js';
+import { RoomClient, getDefaultServerUrl, saveServerUrl } from './net.js';
 
 const STORAGE_KEY = 'royal_felt_blackjack_v1';
 
@@ -51,6 +52,29 @@ class BlackjackApp {
 
     this.sessionActive = false;
     this.roundsPlayed = 0;
+    this.lobbyMode = 'local'; // 'local' | 'host' | 'join'
+    this.isOnline = false;
+    this.remoteShoe = null;
+    this.net = new RoomClient({
+      onJoined: (msg) => {
+        this.isOnline = true;
+        this.sessionActive = true;
+        this.dom.roomCodeText.textContent = `ROOM #${msg.roomCode}`;
+        this._showScreen('table');
+        this._syncRulesUI();
+        this.render();
+      },
+      onState: (state) => this._applyRemoteState(state),
+      onError: (message) => {
+        this.dom.lobbyNetError.textContent = message;
+        this.dom.lobbyNetError.classList.remove('hidden');
+      },
+      onClose: () => {
+        if (this.isOnline && this.sessionActive) {
+          this.isOnline = false;
+        }
+      }
+    });
     this.phase = 'betting'; // betting | dealing | insurance | player_turn | dealer_turn | settlement
     this.dealerCards = [];
     this.dealerHoleRevealed = false;
@@ -64,6 +88,11 @@ class BlackjackApp {
     this._loadState();
     this._cacheDom();
     this._bindEvents();
+    const urlRoom = new URLSearchParams(location.search).get('room');
+    if (urlRoom) {
+      this.lobbyMode = 'join';
+      this.dom.joinRoomCode.value = urlRoom;
+    }
     this._syncLobbyUI();
     this._syncRulesUI();
     this._showScreen('lobby');
@@ -121,6 +150,14 @@ class BlackjackApp {
     this.dom = {
       body: document.body,
       lobbyScreen: document.getElementById('lobby-screen'),
+      lobbyServerWrap: document.getElementById('lobby-server-wrap'),
+      lobbyServerUrl: document.getElementById('lobby-server-url'),
+      lobbyNetError: document.getElementById('lobby-net-error'),
+      lobbyJoinPanel: document.getElementById('lobby-join-panel'),
+      joinRoomCode: document.getElementById('join-room-code'),
+      joinPlayerName: document.getElementById('join-player-name'),
+      btnJoinRoom: document.getElementById('btn-join-room'),
+      lobbySetupPanels: document.getElementById('lobby-setup-panels'),
       lobbyResumeWrap: document.getElementById('lobby-resume-wrap'),
       btnResumeTable: document.getElementById('btn-resume-table'),
       lobbyPlayersList: document.getElementById('lobby-players-list'),
@@ -178,6 +215,8 @@ class BlackjackApp {
       btnPlayersModal: document.getElementById('btn-players-modal'),
       playersCountLabel: document.getElementById('players-count-label'),
       phasePill: document.getElementById('phase-pill'),
+      btnRoomBadge: document.getElementById('btn-room-badge'),
+      roomCodeText: document.getElementById('room-code-text'),
       countHud: document.getElementById('count-hud'),
       rcVal: document.getElementById('rc-val'),
       tcVal: document.getElementById('tc-val'),
@@ -263,6 +302,27 @@ class BlackjackApp {
       this.render();
     });
 
+    // Lobby Mode Tabs
+    document.querySelectorAll('.mode-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        this.lobbyMode = tab.dataset.mode;
+        this.dom.lobbyNetError.classList.add('hidden');
+        this._syncLobbyUI();
+      });
+    });
+
+    this.dom.btnJoinRoom.addEventListener('click', () => this._joinOnlineRoom());
+
+    this.dom.btnRoomBadge.addEventListener('click', () => {
+      if (!this.net.roomCode) return;
+      const inviteUrl = `${location.origin}${location.pathname}?room=${this.net.roomCode}`;
+      navigator.clipboard?.writeText(inviteUrl).catch(() => {});
+      this.dom.roomCodeText.textContent = `COPIED #${this.net.roomCode}`;
+      setTimeout(() => {
+        this.dom.roomCodeText.textContent = `ROOM #${this.net.roomCode}`;
+      }, 1400);
+    });
+
     // Lobby Events
     this.dom.btnLobbyAddPlayer.addEventListener('click', () => {
       if (this.lobbyPlayers.length >= 5) return;
@@ -345,6 +405,10 @@ class BlackjackApp {
     this.dom.btnBetClear.addEventListener('click', () => {
       const p = this.players[this.activeBetSeatIdx];
       if (!p || this.phase !== 'betting') return;
+      if (this.isOnline) {
+        this.net.send({ type: 'bet', seatId: p.id, op: 'clear' });
+        return;
+      }
       p.stack += p.currentBet;
       p.currentBet = 0;
       this._saveState();
@@ -354,6 +418,11 @@ class BlackjackApp {
     this.dom.btnBetRebet.addEventListener('click', () => {
       const p = this.players[this.activeBetSeatIdx];
       if (!p || this.phase !== 'betting') return;
+      if (this.isOnline) {
+        this.net.send({ type: 'bet', seatId: p.id, op: 'rebet' });
+        sound.playChip();
+        return;
+      }
       const target = Math.min(p.lastBet || 25, p.stack + p.currentBet);
       p.stack += p.currentBet;
       p.currentBet = target;
@@ -366,6 +435,11 @@ class BlackjackApp {
     this.dom.btnBetDouble.addEventListener('click', () => {
       const p = this.players[this.activeBetSeatIdx];
       if (!p || this.phase !== 'betting' || p.currentBet === 0) return;
+      if (this.isOnline) {
+        this.net.send({ type: 'bet', seatId: p.id, op: 'double' });
+        sound.playChip();
+        return;
+      }
       const add = Math.min(p.currentBet, p.stack);
       if (add > 0) {
         p.currentBet += add;
@@ -379,6 +453,11 @@ class BlackjackApp {
     this.dom.btnBetAllin.addEventListener('click', () => {
       const p = this.players[this.activeBetSeatIdx];
       if (!p || this.phase !== 'betting') return;
+      if (this.isOnline) {
+        this.net.send({ type: 'bet', seatId: p.id, op: 'max' });
+        sound.playChip();
+        return;
+      }
       if (p.stack > 0) {
         p.currentBet += p.stack;
         p.stack = 0;
@@ -480,7 +559,20 @@ class BlackjackApp {
   }
 
   _syncLobbyUI() {
-    this.dom.lobbyResumeWrap.classList.toggle('hidden', !this.sessionActive);
+    document.querySelectorAll('.mode-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.mode === this.lobbyMode);
+    });
+    const isOnlineTab = this.lobbyMode !== 'local';
+    this.dom.lobbyServerWrap.classList.toggle('hidden', !isOnlineTab);
+    this.dom.lobbyJoinPanel.classList.toggle('hidden', this.lobbyMode !== 'join');
+    this.dom.lobbySetupPanels.classList.toggle('hidden', this.lobbyMode === 'join');
+    if (!this.dom.lobbyServerUrl.value) {
+      this.dom.lobbyServerUrl.value = getDefaultServerUrl();
+    }
+    this.dom.btnStartTable.textContent =
+      this.lobbyMode === 'host' ? 'Create Online Room & Deal' : 'Open Table & Start Game';
+
+    this.dom.lobbyResumeWrap.classList.toggle('hidden', !this.sessionActive || this.lobbyMode !== 'local');
     this.dom.lobbyTheme.value = this.rules.theme || 'obsidian';
     this.dom.lobbyDecks.value = String(this.rules.decks);
     this.dom.lobbyDealerMode.value = this.rules.dealerMode;
@@ -536,7 +628,7 @@ class BlackjackApp {
     this.dom.btnLobbyAddPlayer.disabled = this.lobbyPlayers.length >= 5;
   }
 
-  _startNewTableFromLobby() {
+  async _startNewTableFromLobby() {
     this.rules = {
       ...this.rules,
       theme: this.dom.lobbyTheme.value,
@@ -551,6 +643,30 @@ class BlackjackApp {
       insurance: this.dom.lobbyInsurance.checked
     };
 
+    if (this.lobbyMode === 'host') {
+      const serverUrl = (this.dom.lobbyServerUrl.value || '').trim();
+      if (!serverUrl) {
+        this.dom.lobbyNetError.textContent = 'Enter a WebSocket server URL (e.g. ws://localhost:8766)';
+        this.dom.lobbyNetError.classList.remove('hidden');
+        return;
+      }
+      saveServerUrl(serverUrl);
+      this.dom.lobbyNetError.classList.add('hidden');
+      try {
+        await this.net.connect(serverUrl);
+        this.net.send({
+          type: 'create_room',
+          rules: this.rules,
+          players: this.lobbyPlayers
+        });
+      } catch (err) {
+        this.dom.lobbyNetError.textContent = err.message || 'Failed to connect to server';
+        this.dom.lobbyNetError.classList.remove('hidden');
+      }
+      return;
+    }
+
+    this.isOnline = false;
     this.players = this.lobbyPlayers.map((lp, idx) =>
       createPlayer(idx + 1, lp.name.trim() || `Player ${idx + 1}`, Math.max(50, Math.floor(lp.stack || 1000)))
     );
@@ -570,7 +686,58 @@ class BlackjackApp {
     this.render();
   }
 
-  endTable() {
+  async _joinOnlineRoom() {
+    const serverUrl = (this.dom.lobbyServerUrl.value || '').trim();
+    const roomCode = (this.dom.joinRoomCode.value || '').trim();
+    const name = (this.dom.joinPlayerName.value || '').trim();
+    if (!serverUrl || !roomCode) {
+      this.dom.lobbyNetError.textContent = 'Enter both the Room Server URL and 4-digit Room Code.';
+      this.dom.lobbyNetError.classList.remove('hidden');
+      return;
+    }
+    saveServerUrl(serverUrl);
+    this.dom.lobbyNetError.classList.add('hidden');
+    try {
+      await this.net.connect(serverUrl);
+      this.net.send({ type: 'join_room', roomCode, name });
+    } catch (err) {
+      this.dom.lobbyNetError.textContent = err.message || 'Failed to join room';
+      this.dom.lobbyNetError.classList.remove('hidden');
+    }
+  }
+
+  _applyRemoteState(state) {
+    this.rules = { ...this.rules, ...state.rules };
+    this.players = state.players;
+    this.phase = state.phase;
+    this.dealerCards = state.dealerCards;
+    this.dealerHoleRevealed = state.dealerHoleRevealed;
+    this.activeTurn = state.activeTurn;
+    this.insuranceIdx = state.insuranceIdx;
+    this.roundsPlayed = state.roundsPlayed;
+    this.remoteShoe = state.shoe;
+
+    if (this.net.role === 'player' && this.net.seatId) {
+      const idx = this.players.findIndex((p) => p.id === this.net.seatId);
+      if (idx >= 0) this.activeBetSeatIdx = idx;
+    }
+
+    if (!state.sessionActive) {
+      this.endTable(true);
+      return;
+    }
+
+    this._syncRulesUI();
+    this.render();
+  }
+
+  endTable(fromRemote = false) {
+    if (this.isOnline && !fromRemote) {
+      if (this.net.role === 'dealer') {
+        this.net.send({ type: 'end_table' });
+      }
+      return;
+    }
     // Return any un-dealt table bets back to player stacks before final tally
     for (const p of this.players) {
       if (p.currentBet > 0) {
@@ -617,6 +784,9 @@ class BlackjackApp {
     this.dom.summaryDealerPnl.textContent = dealerNet > 0 ? `+${formatMoney(dealerNet)}` : dealerNet < 0 ? `-${formatMoney(Math.abs(dealerNet))}` : '$0';
 
     this.sessionActive = false;
+    this.isOnline = false;
+    this.remoteShoe = null;
+    this.net.disconnect();
     localStorage.removeItem(STORAGE_KEY);
     this._showScreen('summary');
   }
@@ -662,6 +832,16 @@ class BlackjackApp {
     const p = this.players[this.activeBetSeatIdx];
     if (!p || p.sittingOut) return;
     if (p.stack < amount) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'bet', seatId: p.id, op: 'add', amount });
+      sound.playChip();
+      if (sourceEl) {
+        const seat = this.dom.seatsContainer.querySelector(`[data-player-id="${p.id}"]`);
+        const target = seat ? seat.querySelector('.bet-pill') : null;
+        if (target) flyChip(sourceEl, target, amount);
+      }
+      return;
+    }
     p.stack -= amount;
     p.currentBet += amount;
     sound.playChip();
@@ -698,6 +878,11 @@ class BlackjackApp {
     if (this.isBusy || this.phase !== 'betting') return;
     const activePlayers = this._bettingPlayers();
     if (activePlayers.length === 0) return;
+
+    if (this.isOnline) {
+      this.net.send({ type: 'start_deal' });
+      return;
+    }
 
     if (this.shoe.needsReshuffle()) {
       await this._runShuffleAnimation();
@@ -782,6 +967,10 @@ class BlackjackApp {
 
   async _handleInsurance(buy) {
     if (this.phase !== 'insurance' || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'insurance', buy });
+      return;
+    }
     const p = this.players[this.insuranceIdx];
     if (p && buy) {
       const cost = Math.floor(p.hands[0].bet / 2);
@@ -903,6 +1092,10 @@ class BlackjackApp {
 
   async playerHit() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'player_action', op: 'hit' });
+      return;
+    }
     const { p, h } = this._getCurrentTurn();
     if (!h) return;
 
@@ -941,6 +1134,10 @@ class BlackjackApp {
 
   async playerStand() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'player_action', op: 'stand' });
+      return;
+    }
     const { p, h } = this._getCurrentTurn();
     if (!h) return;
     this.isBusy = true;
@@ -953,6 +1150,10 @@ class BlackjackApp {
 
   async playerDouble() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'player_action', op: 'double' });
+      return;
+    }
     const { p, h } = this._getCurrentTurn();
     if (!canDouble(h, this.rules, p.stack)) return;
 
@@ -989,6 +1190,10 @@ class BlackjackApp {
 
   async playerSplit() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'player_action', op: 'split' });
+      return;
+    }
     const { p, h } = this._getCurrentTurn();
     if (!canSplit(h, p.hands, this.rules, p.stack)) return;
 
@@ -1037,6 +1242,10 @@ class BlackjackApp {
 
   async playerSurrender() {
     if (this.phase !== 'player_turn' || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'player_action', op: 'surrender' });
+      return;
+    }
     const { p, h } = this._getCurrentTurn();
     if (!canSurrender(h, p.hands, this.rules)) return;
 
@@ -1094,6 +1303,10 @@ class BlackjackApp {
 
   async dealerRevealHole() {
     if (this.phase !== 'dealer_turn' || this.dealerHoleRevealed || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'dealer_reveal' });
+      return;
+    }
     this.isBusy = true;
     this.shoe.revealCard(this.dealerCards[1]);
     this.dealerHoleRevealed = true;
@@ -1119,6 +1332,10 @@ class BlackjackApp {
 
   async dealerHit() {
     if (this.phase !== 'dealer_turn' || !this.dealerHoleRevealed || this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'dealer_hit' });
+      return;
+    }
     if (!shouldDealerHit(this.dealerCards, this.rules)) return;
 
     this.isBusy = true;
@@ -1235,6 +1452,10 @@ class BlackjackApp {
 
   async resetForNextRound(rebetAndDeal = false) {
     if (this.isBusy) return;
+    if (this.isOnline) {
+      this.net.send({ type: 'next_round' });
+      return;
+    }
     if (this.dealerCards.length > 0) {
       this.isBusy = true;
       sweepCardsToDiscard(this.dom.discardRack);
@@ -1501,33 +1722,42 @@ class BlackjackApp {
     this.dom.dealerModeBadge.textContent = this.rules.dealerMode.toUpperCase();
 
     // 3D Shoe widget, Weighted Wedge, Cut Card & 3D Discard rack
-    const pct = Math.max(0, Math.min(100, (this.shoe.remaining / this.shoe.totalCards) * 100));
+    const sTotal = this.isOnline && this.remoteShoe ? this.remoteShoe.totalCards : this.shoe.totalCards;
+    const sRem = this.isOnline && this.remoteShoe ? this.remoteShoe.remaining : this.shoe.remaining;
+    const sDealt = this.isOnline && this.remoteShoe ? this.remoteShoe.dealtCount : this.shoe.dealtCount;
+    const sDiscard = this.isOnline && this.remoteShoe ? this.remoteShoe.discardCount : this.shoe.discardCount;
+    const sCutReached = this.isOnline && this.remoteShoe ? this.remoteShoe.needsReshuffle : this.shoe.needsReshuffle();
+    const sRC = this.isOnline && this.remoteShoe ? this.remoteShoe.runningCount : this.shoe.runningCount;
+    const sTC = this.isOnline && this.remoteShoe ? this.remoteShoe.trueCount : this.shoe.trueCount;
+
+    const pct = Math.max(0, Math.min(100, (sRem / sTotal) * 100));
     this.dom.shoeFill.style.width = `${pct}%`;
     if (this.dom.shoeWedge) {
       this.dom.shoeWedge.style.right = `${4 + (100 - pct) * 0.42}px`;
     }
-    this.dom.shoeCardsLeft.textContent = this.shoe.remaining;
-    this.dom.shoeDecksLabel.textContent = `${this.shoe.decks}D`;
+    this.dom.shoeCardsLeft.textContent = sRem;
+    this.dom.shoeDecksLabel.textContent = `${this.rules.decks}D`;
     if (this.dom.shoeCutCard) {
-      const cutTarget = Math.floor(this.shoe.totalCards * this.rules.penetration);
-      const cardsAhead = Math.max(0, cutTarget - this.shoe.dealtCount);
-      const cutPct = this.shoe.remaining > 0 ? Math.min(95, (cardsAhead / this.shoe.remaining) * 100) : 0;
+      const cutTarget = Math.floor(sTotal * this.rules.penetration);
+      const cardsAhead = Math.max(0, cutTarget - sDealt);
+      const cutPct = sRem > 0 ? Math.min(95, (cardsAhead / sRem) * 100) : 0;
       this.dom.shoeCutCard.style.left = `${cutPct}%`;
     }
     if (this.dom.shoeWidget) {
-      this.dom.shoeWidget.classList.toggle('cut-reached', this.shoe.needsReshuffle());
+      this.dom.shoeWidget.classList.toggle('cut-reached', sCutReached);
     }
 
-    const discardPct = Math.max(0, Math.min(100, (this.shoe.discardCount / this.shoe.totalCards) * 100));
+    const discardPct = Math.max(0, Math.min(100, (sDiscard / sTotal) * 100));
     this.dom.discardFill.style.height = `${Math.min(78, discardPct * 0.78)}%`;
-    this.dom.discardFill.classList.toggle('has-cards', this.shoe.discardCount > 0);
-    this.dom.discardCount.textContent = this.shoe.discardCount;
+    this.dom.discardFill.classList.toggle('has-cards', sDiscard > 0);
+    this.dom.discardCount.textContent = sDiscard;
 
     // Count HUD
     this.dom.countHud.classList.toggle('hidden', !this.rules.showCount);
-    this.dom.rcVal.textContent = this.shoe.runningCount > 0 ? `+${this.shoe.runningCount}` : String(this.shoe.runningCount);
-    const tc = this.shoe.trueCount;
-    this.dom.tcVal.textContent = tc > 0 ? `+${tc.toFixed(1)}` : tc.toFixed(1);
+    this.dom.rcVal.textContent = sRC > 0 ? `+${sRC}` : String(sRC);
+    this.dom.tcVal.textContent = sTC > 0 ? `+${sTC.toFixed(1)}` : sTC.toFixed(1);
+
+    this.dom.btnRoomBadge.classList.toggle('hidden', !this.isOnline);
 
     // Phase pill
     const phaseMap = {
@@ -1738,31 +1968,46 @@ class BlackjackApp {
     if (this.phase === 'betting') {
       this.dom.dockBetting.classList.remove('hidden');
       const p = this.players[this.activeBetSeatIdx] || this.players[0];
-      this.dom.bettingPlayerName.textContent = p ? `${p.name} (Stack: ${formatMoney(p.stack)})` : '';
-      this.dom.btnBetDone.disabled = this._bettingPlayers().length === 0;
+      const isMyBet = !this.isOnline || (this.net.role === 'player' && p && p.id === this.net.seatId) || (this.net.role === 'dealer');
+      this.dom.bettingPlayerName.textContent =
+        this.isOnline && this.net.role === 'dealer'
+          ? 'Dealer Host — Waiting for players to bet'
+          : p
+          ? `${p.name} (Stack: ${formatMoney(p.stack)})`
+          : '';
+      this.dom.chipRack.classList.toggle('hidden', this.isOnline && this.net.role !== 'player');
+      this.dom.btnBetDone.disabled = this._bettingPlayers().length === 0 || (this.isOnline && this.net.role === 'player' && this.rules.dealerMode === 'manual');
+      if (!isMyBet) this.dom.btnBetDone.disabled = true;
     } else if (this.phase === 'insurance') {
       this.dom.dockInsurance.classList.remove('hidden');
       const p = this.players[this.insuranceIdx];
       if (p) {
         const cost = Math.floor(p.hands[0].bet / 2);
-        this.dom.insPlayerName.textContent = p.name;
+        const myTurn = !this.isOnline || (this.net.role === 'player' && p.id === this.net.seatId);
+        this.dom.insPlayerName.textContent = myTurn ? p.name : `Waiting for ${p.name}…`;
         this.dom.insCost.textContent = formatMoney(cost);
+        this.dom.btnInsNo.disabled = !myTurn;
+        this.dom.btnInsYes.disabled = !myTurn;
       }
     } else if (this.phase === 'player_turn') {
       this.dom.dockPlay.classList.remove('hidden');
       const { p, h } = this._getCurrentTurn();
       if (p && h) {
         const ev = evaluateHand(h.cards, h.isSplitHand);
-        this.dom.turnPlayerName.textContent = p.name;
+        const myTurn = !this.isOnline || (this.net.role === 'player' && p.id === this.net.seatId);
+        this.dom.turnPlayerName.textContent = myTurn ? p.name : `Waiting for ${p.name}…`;
         this.dom.turnHandInfo.textContent = `Hand: ${ev.display} • Bet: ${formatMoney(h.bet)}`;
-        this.dom.btnHit.disabled = this.isBusy;
-        this.dom.btnStand.disabled = this.isBusy;
-        this.dom.btnDouble.disabled = this.isBusy || !canDouble(h, this.rules, p.stack);
-        this.dom.btnSplit.disabled = this.isBusy || !canSplit(h, p.hands, this.rules, p.stack);
-        this.dom.btnSurrender.disabled = this.isBusy || !canSurrender(h, p.hands, this.rules);
+        this.dom.btnHit.disabled = this.isBusy || !myTurn;
+        this.dom.btnStand.disabled = this.isBusy || !myTurn;
+        this.dom.btnDouble.disabled = this.isBusy || !myTurn || !canDouble(h, this.rules, p.stack);
+        this.dom.btnSplit.disabled = this.isBusy || !myTurn || !canSplit(h, p.hands, this.rules, p.stack);
+        this.dom.btnSurrender.disabled = this.isBusy || !myTurn || !canSurrender(h, p.hands, this.rules);
       }
     } else if (this.phase === 'settlement') {
       this.dom.dockSettle.classList.remove('hidden');
+      const canNext = !this.isOnline || this.net.role === 'dealer' || this.rules.dealerMode === 'auto';
+      this.dom.btnNextRound.disabled = !canNext;
+      this.dom.btnRebetDeal.disabled = this.isOnline || !canNext;
     }
   }
 }
